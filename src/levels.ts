@@ -1,10 +1,13 @@
 import data from './levels.json';
+import placeData from './place-levels.json';
 import { type Board, parseRows } from './engine.ts';
 
 export interface LevelDef {
   id: string;
   rows: string[];
   par: number;
+  /** 「鏡を置く」型（試作）: 手持ちの鏡の枚数。あれば、盤の空きマスに鏡を置いてほしをともす */
+  hand?: number;
 }
 export interface WorldDef {
   id: string;
@@ -15,7 +18,9 @@ export interface WorldDef {
 
 export const WORLDS: WorldDef[] = data.map((w, i) => ({ id: `W${i + 1}`, name: w.name, trick: w.trick, levels: w.levels }));
 export const ALL_LEVELS: LevelDef[] = WORLDS.flatMap((w) => w.levels);
-export const getLevel = (id: string): LevelDef | undefined => ALL_LEVELS.find((l) => l.id === id);
+/** 試作: 鏡を置く型の面（ステージ選択には出さない。#/play/P-1 で開く） */
+export const PLACE_LEVELS: LevelDef[] = placeData as LevelDef[];
+export const getLevel = (id: string): LevelDef | undefined => ALL_LEVELS.find((l) => l.id === id) ?? PLACE_LEVELS.find((l) => l.id === id);
 export const boardOf = (l: LevelDef): Board => parseRows(l.rows);
 export const nextLevelId = (id: string): string | null => {
   const i = ALL_LEVELS.findIndex((l) => l.id === id);

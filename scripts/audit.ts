@@ -3,6 +3,8 @@
 import { isClear, parseRows } from '../src/engine.ts';
 import data from '../src/levels.json' with { type: 'json' };
 import { solve } from '../src/solver.ts';
+import place from '../src/place-levels.json' with { type: 'json' };
+import { solvePlace } from './craft-place.ts';
 
 const ALL_LEVELS = data.flatMap((w) => w.levels);
 let ng = 0;
@@ -23,5 +25,17 @@ for (const l of ALL_LEVELS) {
     console.log(`NG ${l.id}: ${problems.join(' / ')}`);
   }
 }
-console.log(`${ALL_LEVELS.length} 面、NG ${ng}（${Date.now() - t0}ms）`);
+// 鏡を置く型（試作）: 手持ちより少ない枚数では解けず、手持ち枚数ちょうどの置き方が 1 通りだけ
+for (const l of place) {
+  const problems: string[] = [];
+  if (parseRows(l.rows).stars.length === 0) problems.push('ほしが無い');
+  for (let k = 1; k < l.hand; k++) if (solvePlace(l.rows, k, 1).length) problems.push(`${k} 枚で解ける`);
+  const n = solvePlace(l.rows, l.hand, 3).length;
+  if (n !== 1) problems.push(`${l.hand} 枚の置き方が ${n} 通り`);
+  if (problems.length) {
+    ng++;
+    console.log(`NG ${l.id}: ${problems.join(' / ')}`);
+  }
+}
+console.log(`${ALL_LEVELS.length} 面（＋置く型 ${place.length} 面）、NG ${ng}（${Date.now() - t0}ms）`);
 process.exit(ng ? 1 : 0);

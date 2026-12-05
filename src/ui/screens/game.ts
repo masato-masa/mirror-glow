@@ -1,4 +1,4 @@
-import { type Board, H, W, isSlash, trace } from '../../engine.ts';
+import { type Board, H, W, isSlash, parseRows, trace } from '../../engine.ts';
 import { boardOf, getLevel, nextLevelId, starsFor, ALL_LEVELS } from '../../levels.ts';
 import { nextTap } from '../../solver.ts';
 import { iconBack, iconGear, iconHelp, iconHint, iconReset, iconUndo } from '../icons.ts';
@@ -18,6 +18,24 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   }
   const level = def;
   const board: Board = boardOf(level);
+  // 「鏡を置く」型（試作）: 手持ちの鏡を空きマスに置く。置いた鏡は固定の鏡（a / b）として光を追う。
+  const hand = level.hand ?? 0;
+  const placed = new Map<number, number>(); // マス → 0 = ／、1 = ＼
+  const phist: string[] = [];
+  const snapPlaced = (): string => JSON.stringify([...placed]);
+  const traceBoard = (): Board =>
+    hand
+      ? parseRows(
+          board.rows.map((row, r) => {
+            let o = '';
+            for (let c = 0; c < W; c++) {
+              const p = placed.get(r * W + c);
+              o += p === undefined ? row[c]! : p === 0 ? 'a' : 'b';
+            }
+            return o;
+          }),
+        )
+      : board;
   const next = nextLevelId(level.id);
   let mask = 0;
   const history: number[] = [];
@@ -34,7 +52,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     for (let c = 0; c < W; c++) {
       const ch = board.rows[r]![c]!;
       const i = r * W + c;
-      const tappable = board.mirrors.includes(i);
+      const tappable = board.mirrors.includes(i) || (hand > 0 && ch === '.');
       cells += `<div class="cell${tappable ? ' tap' : ''}" data-i="${i}" data-k="${ch}">${sprite(ch)}</div>`;
     }
   }
@@ -44,14 +62,14 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       <header class="header">
         <div class="header-row">
           <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="戻る">${iconBack()}</button></div>
-          <h1 class="title">ステージ ${stageNo(level.id)}</h1>
+          <h1 class="title">${hand ? 'ためし（鏡を置く）' : `ステージ ${stageNo(level.id)}`}</h1>
           <div class="header-actions">
             <button class="icon-btn help-btn" type="button" aria-label="遊びかた">${iconHelp()}</button>
             <button class="icon-btn settings-btn" type="button" aria-label="設定">${iconGear()}</button>
           </div>
         </div>
         <div class="status-bar">
-          <span class="stat"><span class="stat-label">タップ</span><span class="stat-num taps">0</span><span class="stat-label">最短 ${level.par}</span></span>
+          ${hand ? `<span class="stat"><span class="stat-label">鏡</span><span class="stat-num taps">0</span><span class="stat-label">/ ${hand} 枚</span></span>` : `<span class="stat"><span class="stat-label">タップ</span><span class="stat-num taps">0</span><span class="stat-label">最短 ${level.par}</span></span>`}
           <span class="stat"><span class="stat-label">星</span><span class="stat-num lit">0</span><span class="stat-label">/ ${board.stars.length}</span></span>
         </div>
       </header>
@@ -96,7 +114,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
 
   /** 光の道すじとほしの点灯を、いまの mask に合わせて描き直す。鏡のむきも合わせる。 */
   function render(play = false): void {
-    const t = trace(board, mask);
+    const t = trace(traceBoard(), hand ? 0 : mask);
     const lines = t.segments
       .map((s) => `<line x1="${s.c0 + 0.5}" y1="${s.r0 + 0.5}" x2="${clamp(s.c1 + 0.5, W)}" y2="${clamp(s.r1 + 0.5, H)}"/>`)
       .join('');
@@ -106,6 +124,19 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       const slash = isSlash(board, i, mask);
       el.classList.toggle('slash', slash);
       el.classList.toggle('back', !slash);
+    }
+    if (hand) {
+      for (let i = 0; i < W * H; i++) {
+        if (board.rows[Math.floor(i / W)]![i % W] !== '.') continue;
+        const el = cellEls[i]!;
+        const p = placed.get(i);
+        const has = el.querySelector('.mirror') !== null;
+        if (p === undefined && has) el.innerHTML = '';
+        if (p !== undefined && !has) el.innerHTML = sprite('/');
+        el.classList.toggle('slash', p === 0);
+        el.classList.toggle('back', p === 1);
+      }
+      tapsEl.textContent = String(placed.size);
     }
     let n = 0;
     for (const i of board.stars) {
@@ -143,14 +174,17 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     toastTimer = window.setTimeout(() => (toastEl.hidden = true), 1800);
   };
 
+  if (hand) toast(`鏡を ${hand} 枚おいて、ほしを全部ともそう`);
+
   function showClear(): void {
     if (disposed) return;
-    const stars = starsFor(taps, level.par);
-    deps.store.record(level.id, stars, taps);
+    const stars = hand ? 3 : starsFor(taps, level.par);
+    if (!hand) deps.store.record(level.id, stars, taps);
     sfx.clear();
-    q('.stars').innerHTML = [0, 1, 2].map((i) => `<span class="star${i < stars ? ' on' : ''}" style="--i:${i}">★</span>`).join('');
-    q('.message-moves').textContent =
-      taps <= level.par ? `${taps} タップ — 最短!` : `${taps} タップ ・ あと ${taps - level.par} 減らすと ★3`;
+    q('.stars').innerHTML = hand ? '' : [0, 1, 2].map((i) => `<span class="star${i < stars ? ' on' : ''}" style="--i:${i}">★</span>`).join('');
+    q('.message-moves').textContent = hand
+      ? `鏡 ${placed.size} 枚でともした!`
+      : taps <= level.par ? `${taps} タップ — 最短!` : `${taps} タップ ・ あと ${taps - level.par} 減らすと ★3`;
     msg.hidden = false;
   }
 
@@ -160,7 +194,32 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     window.clearTimeout(hintTimer);
   }
 
+  const placeTap = (cell: number): void => {
+    if (!msg.hidden || cleared) return;
+    const ch = board.rows[Math.floor(cell / W)]![cell % W]!;
+    const cur = placed.get(cell);
+    if (ch !== '.' || (cur === undefined && placed.size >= hand)) {
+      sfx.nope();
+      if (ch === '.') toast(`鏡は ${hand} 枚まで。置いた鏡をタップして消そう`);
+      const c = cellEls[cell]!;
+      c.classList.remove('nope');
+      void c.offsetWidth;
+      c.classList.add('nope');
+      return;
+    }
+    phist.push(snapPlaced());
+    if (cur === undefined) placed.set(cell, 0);
+    else if (cur === 0) placed.set(cell, 1);
+    else placed.delete(cell);
+    taps++;
+    undoBtn.disabled = false;
+    clearHint();
+    sfx.flip();
+    render(true);
+  };
+
   const flip = (cell: number): void => {
+    if (hand) return placeTap(cell);
     if (!msg.hidden || cleared) return;
     const k = board.mirrors.indexOf(cell);
     if (k < 0) {
@@ -186,6 +245,8 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     window.clearTimeout(winTimer);
     mask = 0;
     history.length = 0;
+    placed.clear();
+    phist.length = 0;
     taps = 0;
     cleared = false;
     tapsEl.textContent = '0';
@@ -197,6 +258,15 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   };
 
   const undo = (): void => {
+    if (hand) {
+      if (!phist.length || !msg.hidden || cleared) return;
+      placed.clear();
+      for (const [k, v] of JSON.parse(phist.pop()!) as [number, number][]) placed.set(k, v);
+      undoBtn.disabled = phist.length === 0;
+      sfx.undo();
+      render();
+      return;
+    }
     if (!history.length || !msg.hidden || cleared) return;
     mask = history.pop()!;
     taps--;
@@ -210,6 +280,10 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   const hint = (): void => {
     if (cleared || !msg.hidden) return;
     clearHint();
+    if (hand) {
+      toast('この型にヒントはまだありません');
+      return;
+    }
     const k = nextTap(board, mask);
     if (k === null) {
       toast('ここからは難しそう。一つ戻してみよう');
