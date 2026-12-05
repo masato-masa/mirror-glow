@@ -24,14 +24,8 @@ function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) =
 
 export function openHelpSheet(): void {
   openSheet(
-    `<h2 class="sheet-title">遊びかた</h2>
-     <ul class="help-list">
-       <li>ランプから 光が まっすぐ すすむ。</li>
-       <li>鏡を タップすると、むきが ぎゃくに なる（／ ⇄ ＼）。光は 鏡で 曲がる。</li>
-       <li>光が ほしに あたると、ほしが つく。光は ほしで 止まる。ぜんぶ つけたら クリア。</li>
-       <li>クリスタルは 光を 左右 2 本に わける。かべで 光は 止まる。</li>
-       <li>タップが すくないほど ★ が ふえる。</li>
-     </ul>
+    `<h2 class="sheet-title">遊び方</h2>
+     <ul class="help-list" style="list-style:none;padding-left:0"><li>鏡をタップして向きを変え、ランプの光をすべての星に当てます。</li></ul>
      <button class="sheet-btn sheet-close" type="button">とじる</button>`,
   );
 }
