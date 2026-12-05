@@ -68,6 +68,8 @@ export interface Trace {
   segments: Segment[];
   /** 光が届いたほしのセル番号 */
   lit: Set<number>;
+  /** 光 1 本ごと（b.sources と同じ順）: 当たったほしのセル（なければ -1）と、通ったマス */
+  beams: { hit: number; cells: Set<number> }[];
   /** セルごとに、光が通った回数（鏡の共有の判定用） */
   passes: Map<number, number>;
 }
@@ -80,7 +82,8 @@ export function trace(b: Board, mask: number): Trace {
   const lit = new Set<number>();
   const passes = new Map<number, number>();
   const seen = new Set<number>();
-  const queue: { r: number; c: number; d: Dir }[] = b.sources.map((x) => ({ r: x.r, c: x.c, d: x.dir }));
+  const beams: Trace['beams'] = b.sources.map(() => ({ hit: -1, cells: new Set<number>() }));
+  const queue: { r: number; c: number; d: Dir; k: number }[] = b.sources.map((x, k) => ({ r: x.r, c: x.c, d: x.dir, k }));
   let guard = 0;
   while (queue.length && guard++ < 400) {
     const beam = queue.pop()!;
@@ -102,6 +105,7 @@ export function trace(b: Board, mask: number): Trace {
       segments.push({ r0: r, c0: c, r1: nr, c1: nc });
       const cell = nr * W + nc;
       if (ch === '*') {
+        beams[beam.k]!.hit = cell;
         lit.add(cell); // ほしに光が当たるとともり、光はそこで止まる（通りぬけない）
         break;
       }
@@ -109,6 +113,7 @@ export function trace(b: Board, mask: number): Trace {
       if (seen.has(key)) break;
       seen.add(key);
       passes.set(cell, (passes.get(cell) ?? 0) + 1);
+      beams[beam.k]!.cells.add(cell);
       r = nr;
       c = nc;
       if (ch === '/' || ch === '\\') {
@@ -119,7 +124,7 @@ export function trace(b: Board, mask: number): Trace {
       }
     }
   }
-  return { segments, lit, passes };
+  return { segments, lit, passes, beams };
 }
 
 export const isClear = (b: Board, mask: number): boolean => trace(b, mask).lit.size === b.stars.length;

@@ -4,5 +4,5 @@
 
 - 公開: https://masato-masa.github.io/mirror-glow/
 - 規則: 光はまっすぐ進み、鏡（／ ＼）で曲がる。鏡のタップでむきが逆になる。星に光が当たるとつき、光は星で止まる（通りぬけない）。**光は枝分かれしない**。ランプごとに光 1 本、星の数 = 光の本数。ランプが複数なら全部の光を同時に届ける解を探す。ふたごランプ（H 左右 / I 上下）は 1 つのランプから光 2 本。（2026-12-05 クリスタルを廃止）
-- 面は 10 ワールド × 4 面（W8 からみあう（光 3 本）・W9 めさきの わな 2・W10 ちょうじょうは鏡 7〜11 枚・par 4〜6 の難面）。素材は assets-src/parts3d.png（ChatGPT 製、台座つきの立体）を `node scripts/build-art.mjs` で切り出す。`npm run levels`（手筋ごとの条件で探索）→ `npm test`（par・最少の解が 1 つ・解の再生を全面で再検証）。
+- 面は 10 ワールド × 4 面。W1・W2 は 1 本の光の入門（探索で生成）。W3〜W10 は光 2 本が 1 枚の鏡を取り合う面で、鏡 4〜7 枚の小さい盤を `node --experimental-strip-types scripts/craft.ts <seed> <秒>`（多光は `MULTI=1`）で大量に作り、条件（最少の解が 1 つ・どの光も最初は未達〔あえて消す面を除く〕・光が共有の鏡でつながる・ある光だけの最短解が共有の鏡で答えと逆を向く）を満たす候補から手で選んで par 順に並べたもの。鏡を増やして難しくはしない。素材は assets-src/parts3d.png（ChatGPT 製）を `node scripts/build-art.mjs` で切り出す。`npm test`（par・最少の解が 1 つ・解の再生を全面で再検証）。
 - `npm run dev` / `npm run build` / `npm run deploy`

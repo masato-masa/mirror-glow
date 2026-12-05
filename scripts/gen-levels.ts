@@ -61,6 +61,14 @@ const SPEC: Spec[] = [
   { name: 'ちょうじょう', trick: '鏡 10〜11 枚・光 3〜4 本・動かせない鏡。どの鏡も二役以上で、最少の解は 1 通りだけ', mirrors: [10, 11], lamps: [2, 2], twins: [1, 1], locked: [1, 2], walls: [3, 4], pars: [5, 5, 6, 6], shared: true, maxMirrors: 11, maxTotal: 10 },
 ];
 
+const pop = (x: number): number => {
+  let n = 0;
+  while (x) {
+    n += x & 1;
+    x >>= 1;
+  }
+  return n;
+};
 const between = (rnd: () => number, [lo, hi]: [number, number]): number => lo + Math.floor(rnd() * (hi - lo + 1));
 
 function randomBoard(rnd: () => number, spec: Spec): string[] | null {
@@ -116,7 +124,7 @@ const no = (k: string): void => {
   why[k] = (why[k] ?? 0) + 1;
 };
 
-const CACHE = new URL('../gen.cache.tmp.json', import.meta.url);
+const CACHE = new URL(`../gen.cache${process.env.ONLY_W ?? ''}.tmp.json`, import.meta.url);
 const cache: Record<string, Found> = ((): Record<string, Found> => {
   try {
     return JSON.parse(readFileSync(CACHE, 'utf8'));
@@ -177,6 +185,44 @@ function findRaw(spec: Spec, slot: number, par: number): Found | null {
       const ls = solve(loose);
       if (ls.par === s.par && ls.optimal === 1 && ls.best === s.best) { no('stop'); continue; }
     }
+    if (b.sources.length >= 2 && !spec.unlight) {
+      // 光どうしが絡んでいる: ①どの光も最初は届いていない ②光が鏡を共有してつながっている ③ある光だけを最短で届ける鏡の向きは、答えとぶつかる
+      const t0 = trace(b, 0);
+      if (t0.beams.some((x) => x.hit >= 0)) { no('done0'); continue; }
+      const tg = trace(b, s.best);
+      const nb = tg.beams.length;
+      const link: number[][] = Array.from({ length: nb }, () => []);
+      const shared = new Set<number>();
+      for (let i = 0; i < nb; i++)
+        for (let j = i + 1; j < nb; j++)
+          for (const cell of tg.beams[i]!.cells) if (tg.beams[j]!.cells.has(cell) && b.mirrors.includes(cell)) {
+            link[i]!.push(j);
+            link[j]!.push(i);
+            shared.add(cell);
+          }
+      const seenB = new Set<number>([0]);
+      const stack = [0];
+      while (stack.length) for (const j of link[stack.pop()!]!) if (!seenB.has(j)) (seenB.add(j), stack.push(j));
+      if (seenB.size !== nb) { no('indep'); continue; }
+      // 光 i だけを届ける最少タップの解（全部）が、共有の鏡のどれかで答えと逆を向く
+      let conflict = false;
+      for (let i = 0; i < nb && !conflict; i++) {
+        let bestK = 99;
+        let sols: number[] = [];
+        for (let mask = 0; mask < 1 << b.mirrors.length; mask++) {
+          if (trace(b, mask).beams[i]!.hit < 0) continue;
+          const k = pop(mask);
+          if (k < bestK) (bestK = k, (sols = [mask]));
+          else if (k === bestK) sols.push(mask);
+        }
+        for (const cell of shared) {
+          const bit = b.mirrors.indexOf(cell);
+          const g = (s.best >> bit) & 1;
+          if (sols.length && sols.every((m2) => ((m2 >> bit) & 1) !== g)) conflict = true;
+        }
+      }
+      if (!conflict && par >= 3 && !spec.twins) { no('noconflict'); continue; } // 手数 2 では食い違いが作れないので、つながりだけ要求
+    }
     // 解に出てこない（反転しない）鏡が多い盤は、飾りが多いので避ける
     let used = 0;
     for (let k = 0; k < b.mirrors.length; k++) if ((s.best >> k) & 1) used++;
@@ -205,5 +251,5 @@ const out = SPEC.map((w, wi) => (only && wi + 1 !== only && prev[wi] ? prev[wi] 
     return { id: `${wi + 1}-${li + 1}`, rows: f.rows, par: f.par };
   }),
 }));
-writeFileSync(new URL('../src/levels.json', import.meta.url), JSON.stringify(out, null, 1));
+writeFileSync(new URL(only ? `../src/levels.part${only}.tmp.json` : '../src/levels.json', import.meta.url), JSON.stringify(only ? out[only - 1] : out, null, 1));
 console.log('書き出した');
