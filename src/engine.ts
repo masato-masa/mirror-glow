@@ -1,10 +1,11 @@
 // かがみのひかり: 光の進み方（盤・鏡・ひかりの道すじ）。画面にもソルバーにも依存しない純粋な計算。
 //
 // 規則は 3 つだけ。
-//  1. ランプから光が出て、まっすぐ進む。かべに当たると消える。
+//  1. ランプから光が出て、まっすぐ進む。かべに当たると消える。ランプは複数ある。光は枝分かれしない（1 本の光が 1 つのゴールへ）。
 //  2. 鏡（／ ＼）に当たると 90 度曲がる。鏡をタップするとむきが逆になる（／⇄＼）。
 //  3. ほしに光が当たると、ほしがつく。光はほしで止まる（通りぬけない）。ほしを全部つけたらクリア。
-// ほかの部品: クリスタル（光を左右 2 本に分ける）、固定の鏡（タップできない）。
+//    ほしの数 = 光の本数（ランプの数。ふたごランプは 2 本）。ほしを全部つけたらクリア。
+// ほかの部品: ふたごランプ（H=左右 2 本 / I=上下 2 本。1 つのランプから 2 本の光）、固定の鏡（タップできない）。
 
 export const W = 6;
 export const H = 7;
@@ -16,38 +17,41 @@ export const DC = [0, 1, 0, -1] as const;
 
 /**
  * 盤の文字。
- *  . 空　# かべ　* ほし　Y クリスタル　/ ＼ タップできる鏡（初期のむき）　a b 固定の鏡（／ ＼）
- *  ^ > v < ランプ（光を出す向き）
+ *  . 空　# かべ　* ほし　/ ＼ タップできる鏡（初期のむき）　a b 固定の鏡（／ ＼）
+ *  ^ > v < ランプ（光を出す向き）　H I ふたごランプ（左右 / 上下の 2 方向へ）
  */
-export type Kind = '.' | '#' | '*' | 'Y' | '/' | '\\' | 'a' | 'b' | '^' | '>' | 'v' | '<';
+export type Kind = '.' | '#' | '*' | 'H' | 'I' | '/' | '\\' | 'a' | 'b' | '^' | '>' | 'v' | '<';
 
 export interface Board {
   /** 行ごとの文字列（長さ W、H 行） */
   rows: string[];
   /** タップできる鏡のセル番号（r*W+c）。順番がビット番号 */
   mirrors: number[];
-  source: { r: number; c: number; dir: Dir };
+  /** 光の出どころ（ふたごランプは 2 つ） */
+  sources: { r: number; c: number; dir: Dir }[];
   stars: number[];
 }
 
 export const parseRows = (rows: string[]): Board => {
   const mirrors: number[] = [];
   const stars: number[] = [];
-  let source: Board['source'] | null = null;
+  const sources: Board['sources'] = [];
   rows.forEach((row, r) => {
     for (let c = 0; c < row.length; c++) {
       const ch = row[c]!;
       const i = r * W + c;
       if (ch === '/' || ch === '\\') mirrors.push(i);
       else if (ch === '*') stars.push(i);
-      else if (ch === '^') source = { r, c, dir: 0 };
-      else if (ch === '>') source = { r, c, dir: 1 };
-      else if (ch === 'v') source = { r, c, dir: 2 };
-      else if (ch === '<') source = { r, c, dir: 3 };
+      else if (ch === '^') sources.push({ r, c, dir: 0 });
+      else if (ch === '>') sources.push({ r, c, dir: 1 });
+      else if (ch === 'v') sources.push({ r, c, dir: 2 });
+      else if (ch === '<') sources.push({ r, c, dir: 3 });
+      else if (ch === 'H') sources.push({ r, c, dir: 1 }, { r, c, dir: 3 });
+      else if (ch === 'I') sources.push({ r, c, dir: 0 }, { r, c, dir: 2 });
     }
   });
-  if (!source) throw new Error('ランプが無い');
-  return { rows, mirrors, source, stars };
+  if (!sources.length) throw new Error('ランプが無い');
+  return { rows, mirrors, sources, stars };
 };
 
 /** 鏡で曲がった向き。'/' : 上→右 右→上 下→左 左→下。'\' : 上→左 左→上 下→右 右→下 */
@@ -66,8 +70,6 @@ export interface Trace {
   lit: Set<number>;
   /** セルごとに、光が通った回数（鏡の共有の判定用） */
   passes: Map<number, number>;
-  /** クリスタルを通った回数 */
-  splits: number;
 }
 
 /** 鏡の状態 mask（ビット = 反転しているか）で光を追う。 */
@@ -77,9 +79,8 @@ export function trace(b: Board, mask: number): Trace {
   const segments: Segment[] = [];
   const lit = new Set<number>();
   const passes = new Map<number, number>();
-  let splits = 0;
   const seen = new Set<number>();
-  const queue: { r: number; c: number; d: Dir }[] = [{ r: b.source.r, c: b.source.c, d: b.source.dir }];
+  const queue: { r: number; c: number; d: Dir }[] = b.sources.map((x) => ({ r: x.r, c: x.c, d: x.dir }));
   let guard = 0;
   while (queue.length && guard++ < 400) {
     const beam = queue.pop()!;
@@ -104,7 +105,7 @@ export function trace(b: Board, mask: number): Trace {
         lit.add(cell); // ほしに光が当たるとともり、光はそこで止まる（通りぬけない）
         break;
       }
-      if (ch === '^' || ch === '>' || ch === 'v' || ch === '<') break;
+      if (ch === '^' || ch === '>' || ch === 'v' || ch === '<' || ch === 'H' || ch === 'I') break;
       if (seen.has(key)) break;
       seen.add(key);
       passes.set(cell, (passes.get(cell) ?? 0) + 1);
@@ -115,14 +116,10 @@ export function trace(b: Board, mask: number): Trace {
         d = bounce(slash, d);
       } else if (ch === 'a' || ch === 'b') {
         d = bounce(ch === 'a', d);
-      } else if (ch === 'Y') {
-        splits++;
-        queue.push({ r, c, d: ((d + 1) % 4) as Dir });
-        d = ((d + 3) % 4) as Dir;
       }
     }
   }
-  return { segments, lit, passes, splits };
+  return { segments, lit, passes };
 }
 
 export const isClear = (b: Board, mask: number): boolean => trace(b, mask).lit.size === b.stars.length;

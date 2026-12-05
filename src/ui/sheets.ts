@@ -25,7 +25,7 @@ function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) =
 export function openHelpSheet(): void {
   openSheet(
     `<h2 class="sheet-title">遊び方</h2>
-     <ul class="help-list" style="list-style:none;padding-left:0"><li>鏡をタップして向きを変え、ランプの光をすべての星に当てます。</li></ul>
+     <ul class="help-list" style="list-style:none;padding-left:0"><li>鏡をタップして向きを変え、ランプの光を星に届けます。光は分かれず、1本の光に星が1つ。ランプが複数あるときは、全部の光を同時に星へ当てます。</li></ul>
      <button class="sheet-btn sheet-close" type="button">閉じる</button>`,
   );
 }

@@ -15,6 +15,8 @@ for (const l of ALL_LEVELS) {
   if (s.par !== l.par) problems.push(`par 不一致（解いた結果 ${s.par}、面の値 ${l.par}）`);
   if (s.optimal !== 1) problems.push(`最少の解が ${s.optimal} 個`);
   if (s.best !== 0 && !isClear(b, s.best)) problems.push('解の再生が通らない');
+  if (b.stars.length !== b.sources.length) problems.push(`ほし ${b.stars.length} ≠ 光の本数 ${b.sources.length}`);
+  if (/Y/.test(l.rows.join(''))) problems.push('クリスタルが残っている');
   if (b.mirrors.length > 12) problems.push('鏡が多すぎる');
   if (problems.length) {
     ng++;

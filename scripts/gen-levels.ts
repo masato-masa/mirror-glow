@@ -21,18 +21,16 @@ interface Spec {
   /** 手筋の説明（Vault に書く） */
   trick: string;
   mirrors: [number, number];
-  stars: [number, number];
-  crystals: [number, number];
+  /** ふつうのランプの数（1 つ = 光 1 本） */
+  lamps: [number, number];
+  /** ふたごランプの数（1 つ = 光 2 本）。ほしの数 = 光の本数 */
+  twins?: [number, number];
   locked: [number, number];
   walls: [number, number];
   /** 面ごとの目標 par */
   pars: number[];
   /** 最少の解で、同じ鏡に 2 回以上光が通ること（1 枚の鏡が 2 つの役を持つ） */
   shared?: boolean;
-  /** 最少の解で、クリスタルが光を割ること */
-  split?: boolean;
-  /** 最少の解で、クリスタルが光を割る回数の下限 */
-  minSplits?: number;
   /** 最少の解で光が通る鏡のマスの数の下限（光が行き来する） */
   minMirrorsLit?: number;
   /** 目先の最善手が罠: 1 手でいちばん多くほしをつける鏡は、唯一の最少の解に入っていない */
@@ -50,17 +48,17 @@ interface Spec {
 }
 
 const SPEC: Spec[] = [
-  // 規則: 光はほしで止まる。光の本数 = 1 + クリスタルの数（以下）なので、ほしの数はそれ以下にする。
-  { name: 'はじめの かがみ', trick: '鏡を 1 枚ひっくり返して、光をほしへ届ける', mirrors: [3, 4], stars: [1, 1], crystals: [0, 0], locked: [0, 0], walls: [2, 4], pars: [1, 1, 2, 2] },
-  { name: 'ひとつで ふたつ', trick: '同じ鏡に光が 2 回通る。1 枚が 2 つの役をする', mirrors: [5, 6], stars: [1, 1], crystals: [0, 0], locked: [0, 1], walls: [3, 5], pars: [2, 3, 3, 4], shared: true },
-  { name: 'プリズム', trick: 'クリスタルが光を 2 本に分ける。ほしは光を止めるので、枝ごとに 1 つずつ届ける', mirrors: [4, 6], stars: [2, 2], crystals: [1, 1], locked: [0, 0], walls: [3, 5], pars: [2, 2, 3, 3], split: true },
-  { name: 'かたい かがみ', trick: '動かせない鏡をよけて、動かせる鏡の順を読む', mirrors: [5, 7], stars: [2, 3], crystals: [1, 2], locked: [1, 3], walls: [3, 5], pars: [3, 3, 4, 4], split: true },
-  { name: 'ぐるぐる ひかり', trick: 'クリスタル 2 つで光が 3 本に分かれる。1 枚の返し方が複数の枝を同時に変える', mirrors: [6, 8], stars: [3, 3], crystals: [2, 2], locked: [1, 2], walls: [3, 5], pars: [4, 4, 5, 5], shared: true, split: true, minSplits: 2 },
-  { name: 'めさきの わな', trick: '1 手でいちばん星がつく鏡は、答えに入っていない。目先の明るさに釣られず、鏡の組み合わせで読む', mirrors: [5, 8], stars: [2, 2], crystals: [1, 1], locked: [0, 1], walls: [3, 5], pars: [3, 4, 4, 4], darkFirst: true, maxTotal: 12 },
-  { name: 'あえて けす', trick: '最初からついている星を、あえて一度消す鏡がある。ついているものを守ろうとすると行き詰まる', mirrors: [5, 8], stars: [2, 3], crystals: [1, 2], locked: [0, 1], walls: [3, 5], pars: [3, 3, 4, 4], unlight: true },
-  { name: 'からみあう', trick: '鏡 8〜10 枚・クリスタル 2。1 枚の返し方が複数の枝を同時に変えるので、枝ごとに考えてから組み合わせる', mirrors: [8, 10], stars: [3, 3], crystals: [2, 2], locked: [1, 2], walls: [3, 5], pars: [5, 5, 5, 6], shared: true, split: true, maxMirrors: 10, maxTotal: 10 },
-  { name: 'めさきの わな 2', trick: '鏡 8〜10 枚。1 手でいちばん星がつく鏡は答えに入っていない。目先の明るさを捨てて、組み合わせで読む', mirrors: [7, 10], stars: [2, 3], crystals: [1, 2], locked: [1, 2], walls: [3, 5], pars: [4, 5, 5, 5], darkFirst: true, maxMirrors: 10, maxTotal: 16 },
-  { name: 'ちょうじょう', trick: '鏡 10〜11 枚・クリスタル 2〜3・動かせない鏡。どの鏡も二役以上で、最少の解は 1 通りだけ', mirrors: [10, 11], stars: [3, 4], crystals: [2, 3], locked: [1, 2], walls: [3, 4], pars: [5, 5, 6, 6], shared: true, split: true, minSplits: 2, maxMirrors: 11, maxTotal: 10 },
+  // 規則: 光は枝分かれしない。ほしの数 = 光の本数（ランプの数。ふたごランプは 2 本）。光はほしで止まる。
+  { name: 'はじめの かがみ', trick: '鏡を 1 枚ひっくり返して、光をほしへ届ける', mirrors: [3, 4], lamps: [1, 1], locked: [0, 0], walls: [2, 4], pars: [1, 1, 2, 2] },
+  { name: 'ひとつで ふたつ', trick: '同じ鏡に光が 2 回通る。1 枚が 2 つの役をする', mirrors: [5, 7], lamps: [1, 1], locked: [0, 1], walls: [3, 5], pars: [2, 3, 3, 4], shared: true },
+  { name: 'ふたつの ランプ', trick: 'ランプが 2 つ、ほしも 2 つ。光 2 本を同時にそれぞれのほしへ届ける', mirrors: [4, 6], lamps: [2, 2], locked: [0, 0], walls: [3, 5], pars: [2, 2, 3, 3] },
+  { name: 'かたい かがみ', trick: '動かせない鏡をよけて、動かせる鏡の順を読む', mirrors: [5, 7], lamps: [2, 2], locked: [1, 3], walls: [3, 5], pars: [3, 3, 4, 4] },
+  { name: 'ふたごランプ', trick: '1 つのランプから光が 2 本出る。2 本とも別々のほしへ届ける', mirrors: [4, 6], lamps: [0, 0], twins: [1, 1], locked: [0, 1], walls: [3, 5], pars: [2, 3, 3, 4] },
+  { name: 'めさきの わな', trick: '1 手でいちばん星がつく鏡は、答えに入っていない。目先の明るさに釣られず、鏡の組み合わせで読む', mirrors: [5, 8], lamps: [2, 2], locked: [0, 1], walls: [3, 5], pars: [3, 4, 4, 4], darkFirst: true, maxTotal: 12 },
+  { name: 'あえて けす', trick: '最初からついている星を、あえて一度消す鏡がある。ついているものを守ろうとすると行き詰まる', mirrors: [5, 8], lamps: [2, 2], locked: [0, 1], walls: [3, 5], pars: [3, 3, 4, 4], unlight: true },
+  { name: 'からみあう', trick: '鏡 8〜10 枚・光 3 本。1 枚の返し方が複数の光を同時に変えるので、光ごとに考えてから組み合わせる', mirrors: [8, 10], lamps: [1, 1], twins: [1, 1], locked: [1, 2], walls: [3, 5], pars: [5, 5, 5, 6], shared: true, maxMirrors: 10, maxTotal: 10 },
+  { name: 'めさきの わな 2', trick: '鏡 8〜10 枚。1 手でいちばん星がつく鏡は答えに入っていない。目先の明るさを捨てて、組み合わせで読む', mirrors: [7, 10], lamps: [2, 2], locked: [1, 2], walls: [3, 5], pars: [4, 5, 5, 5], darkFirst: true, maxMirrors: 10, maxTotal: 16 },
+  { name: 'ちょうじょう', trick: '鏡 10〜11 枚・光 3〜4 本・動かせない鏡。どの鏡も二役以上で、最少の解は 1 通りだけ', mirrors: [10, 11], lamps: [2, 2], twins: [1, 1], locked: [1, 2], walls: [3, 4], pars: [5, 5, 6, 6], shared: true, maxMirrors: 11, maxTotal: 10 },
 ];
 
 const between = (rnd: () => number, [lo, hi]: [number, number]): number => lo + Math.floor(rnd() * (hi - lo + 1));
@@ -73,7 +71,7 @@ function randomBoard(rnd: () => number, spec: Spec): string[] | null {
     const j = Math.floor(rnd() * (i + 1));
     [free[i], free[j]] = [free[j]!, free[i]!];
   }
-  // ランプは外周の縁、内向き
+  // ランプは外周の縁、内向き（ちがう場所に）
   const edge: [number, number, string][] = [];
   for (let r = 0; r < H; r++) {
     edge.push([r, 0, '>']);
@@ -83,8 +81,12 @@ function randomBoard(rnd: () => number, spec: Spec): string[] | null {
     edge.push([0, c, 'v']);
     edge.push([H - 1, c, '^']);
   }
-  const e = edge[Math.floor(rnd() * edge.length)]!;
-  g[e[0]]![e[1]] = e[2];
+  const nL = between(rnd, spec.lamps);
+  const nT = between(rnd, spec.twins ?? [0, 0]);
+  for (let i = 0; i < nL; i++) {
+    const e = edge.splice(Math.floor(rnd() * edge.length), 1)[0]!;
+    g[e[0]]![e[1]] = e[2];
+  }
   const put = (ch: string): void => {
     for (;;) {
       const p = free.pop();
@@ -96,10 +98,10 @@ function randomBoard(rnd: () => number, spec: Spec): string[] | null {
   };
   const nM = between(rnd, spec.mirrors);
   for (let i = 0; i < nM; i++) put(rnd() < 0.5 ? '/' : '\\');
-  for (let i = between(rnd, spec.crystals); i > 0; i--) put('Y');
+  for (let i = 0; i < nT; i++) put(rnd() < 0.5 ? 'H' : 'I');
   for (let i = between(rnd, spec.locked); i > 0; i--) put(rnd() < 0.5 ? 'a' : 'b');
   for (let i = between(rnd, spec.walls); i > 0; i--) put('#');
-  for (let i = between(rnd, spec.stars); i > 0; i--) put('*');
+  for (let i = nL + 2 * nT; i > 0; i--) put('*');
   if (spec.stops) for (let i = between(rnd, spec.stops); i > 0; i--) put('S');
   return g.map((r) => r.join(''));
 }
@@ -147,7 +149,6 @@ function findRaw(spec: Spec, slot: number, par: number): Found | null {
     if (s.total > (spec.maxTotal ?? par + 3)) { no('total'); continue; } // 解が多すぎる盤は、どう押しても通る
     const t = trace(b, s.best);
     if (t.segments.length < 9) continue;
-    if (spec.split && t.splits < (spec.minSplits ?? 1)) continue;
     if (spec.shared) {
       let two = false;
       for (const cell of b.mirrors) if ((t.passes.get(cell) ?? 0) >= 2) two = true;

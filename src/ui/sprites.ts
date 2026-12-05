@@ -1,5 +1,4 @@
 // 盤の部品の見た目。ChatGPT で作った絵（scripts/build-art.mjs で切り出した PNG）を使う。
-import crystal from '../assets/crystal.png';
 import gemOff from '../assets/gem-off.png';
 import gemOn from '../assets/gem-on.png';
 import lamp from '../assets/lamp.png';
@@ -18,8 +17,6 @@ export function sprite(ch: string): string {
       return img(wall, 'wall');
     case '*':
       return img(gemOff, 'gem');
-    case 'Y':
-      return img(crystal, 'crystal');
     case '/':
     case String.fromCharCode(92):
       return img(mirror, 'mirror');
@@ -32,6 +29,9 @@ export function sprite(ch: string): string {
     case 'v':
     case '<':
       return img(lamp, 'lamp');
+    case 'H':
+    case 'I':
+      return img(lamp, 'lamp twin');
     default:
       return '';
   }

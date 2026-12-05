@@ -1,4 +1,3 @@
-import crystal from '../../assets/crystal.png';
 import gemOn from '../../assets/gem-on.png';
 import lamp from '../../assets/lamp.png';
 import mirror from '../../assets/mirror.png';
@@ -7,13 +6,12 @@ import { iconGear } from '../icons.ts';
 import { openDevSheet, openSettingsSheet } from '../sheets.ts';
 import type { Deps } from '../types.ts';
 
-/** ホームの絵。盤と同じ部品（ChatGPT 製）で、ランプ → 鏡 → クリスタル → ほし の光の道を見せる。 */
+/** ホームの絵。盤と同じ部品（ChatGPT 製）で、ランプ → 鏡 → ほし の光の道を見せる。 */
 const art = (): string => `
 <div class="home-hero" aria-hidden="true">
   <div class="hero-beam"></div>
   <img class="hero-lamp" src="${lamp}" alt="" />
   <img class="hero-mirror" src="${mirror}" alt="" />
-  <img class="hero-crystal" src="${crystal}" alt="" />
   <img class="hero-gem" src="${gemOn}" alt="" />
 </div>`;
 
