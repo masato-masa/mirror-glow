@@ -23,6 +23,8 @@ export const PLACE_LEVELS: LevelDef[] = placeData as LevelDef[];
 export const getLevel = (id: string): LevelDef | undefined => ALL_LEVELS.find((l) => l.id === id) ?? PLACE_LEVELS.find((l) => l.id === id);
 export const boardOf = (l: LevelDef): Board => parseRows(l.rows);
 export const nextLevelId = (id: string): string | null => {
+  const pi = PLACE_LEVELS.findIndex((l) => l.id === id);
+  if (pi >= 0) return pi + 1 < PLACE_LEVELS.length ? PLACE_LEVELS[pi + 1]!.id : null;
   const i = ALL_LEVELS.findIndex((l) => l.id === id);
   return i >= 0 && i + 1 < ALL_LEVELS.length ? ALL_LEVELS[i + 1]!.id : null;
 };

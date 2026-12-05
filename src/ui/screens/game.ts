@@ -310,7 +310,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
 
   const onClick = (ev: Event): void => {
     const t = ev.target as HTMLElement;
-    if (t.closest('.back-btn')) deps.go({ screen: 'select' });
+    if (t.closest('.back-btn')) deps.go({ screen: hand ? 'home' : 'select' });
     else if (t.closest('.help-btn')) openHelpSheet();
     else if (t.closest('.settings-btn')) openSettingsSheet();
     else if (t.closest('.undo-btn')) undo();
@@ -318,7 +318,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     else if (t.closest('.hint-btn')) hint();
     else if (t.closest('.next-btn') && next) deps.go({ screen: 'play', levelId: next });
     else if (t.closest('.again-btn')) reset();
-    else if (t.closest('.select-btn')) deps.go({ screen: 'select' });
+    else if (t.closest('.select-btn')) deps.go({ screen: hand ? 'home' : 'select' });
   };
   root.addEventListener('click', onClick);
   const onKey = (ev: KeyboardEvent): void => {

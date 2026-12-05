@@ -68,7 +68,7 @@ if (process.argv[1]?.endsWith('craft-place.ts')) {
   const rnd = mulberry32(seed * 104729 + 7);
   const t0 = Date.now();
   const seen = new Set<string>();
-  const st: Record<string, number> & { n: number; lit0: number; small: number; none: number; multi: number; triv: number; ok: number } = { n: 0, lit0: 0, small: 0, none: 0, multi: 0, triv: 0, ok: 0 };
+  const st: Record<string, number> & { n: number; lit0: number; small: number; none: number; multi: number; triv: number; ok: number; diff: number } = { n: 0, lit0: 0, small: 0, none: 0, multi: 0, triv: 0, ok: 0, diff: 0 };
   process.on('exit', () => console.error(JSON.stringify(st)));
   while (Date.now() - t0 < secs * 1000) {
     // 答えから逆算: ランプ・鏡・石を置いて光を追い、光の行きどまりにほしを置く（かならず解がある）
@@ -111,13 +111,18 @@ if (process.argv[1]?.endsWith('craft-place.ts')) {
     // 光を追って、行きどまりのマス（空きマス）にほしを置く
     const ends: number[] = [];
     const bn: number[] = [];
+    const mset: Set<number>[] = [];
+    const arrive: number[] = [];
+    const pathCells = new Set<number>();
     let okBoard = true;
     for (const [lr, lc, ch] of lamps) {
       let d = ch === '^' ? 0 : ch === '>' ? 1 : ch === 'v' ? 2 : 3;
       let r = lr;
       let c = lc;
       let bounces = 0;
+      const hit = new Set<number>();
       let last = -1;
+      let lastD = 0;
       for (let step = 0; step < 60; step++) {
         const nr = r + DR[d]!;
         const nc = c + DC[d]!;
@@ -126,17 +131,47 @@ if (process.argv[1]?.endsWith('craft-place.ts')) {
         if (x === '#' || '<>^v'.includes(x)) break;
         r = nr;
         c = nc;
+        pathCells.add(r * W + c);
         if (x === 'a' || x === 'b') {
           d = bounce(x === 'a', d as 0 | 1 | 2 | 3);
           bounces++;
-        } else last = r * W + c;
+          hit.add(r * W + c);
+        } else {
+          last = r * W + c;
+          lastD = d;
+        }
       }
       if (bounces < 1 || last < 0 || (r !== Math.floor(last / W) || c !== last % W)) { okBoard = false; break; }
       ends.push(last);
       bn.push(bounces);
+      mset.push(hit);
+      arrive.push(lastD);
     }
     if (!okBoard || new Set(ends).size !== ends.length || Math.max(...bn) < 2) continue;
+    if (process.env.SHARE === '1') {
+      // 1 枚の鏡が 2 本以上の光に使われる（別々に解くなら枚数が足りない）盤だけ
+      const use = new Map<number, number>();
+      for (const hs of mset) for (const m of hs) use.set(m, (use.get(m) ?? 0) + 1);
+      const sharedN = [...use.values()].filter((v) => v >= 2).length;
+      const sum = mset.reduce((a, hs) => a + hs.size, 0);
+      if (sharedN < 2 || sum < hand + 2 || use.size !== hand) continue;
+    }
     for (const e of ends) g[Math.floor(e / W)]![e % W] = '*';
+    if (process.env.POCKET === '1') {
+      // ほしを袋小路にする: 光が入ってくる向き以外の隣を石でふさぐ（ほかの光の通り道・鏡・ランプは除く）
+      ends.forEach((e, k) => {
+        const er = Math.floor(e / W);
+        const ec = e % W;
+        for (let dd = 0; dd < 4; dd++) {
+          if (dd === (arrive[k]! + 2) % 4) continue;
+          const nr = er + DR[dd]!;
+          const nc = ec + DC[dd]!;
+          if (nr < 0 || nr >= H || nc < 0 || nc >= W) continue;
+          if (g[nr]![nc] !== '.' || pathCells.has(nr * W + nc)) continue;
+          g[nr]![nc] = '#';
+        }
+      });
+    }
     for (const [r, c] of mir) g[r]![c] = '.';
     const starsCount = ends.length;
     const base = g.map((r) => r.join(''));
@@ -154,7 +189,7 @@ if (process.argv[1]?.endsWith('craft-place.ts')) {
     let sols = solvePlace(base, hand, 3);
     for (let tries = 0; tries < 6 && sols.length > 1; tries++) {
       // 解どうしで食い違うマス（片方にだけ鏡がある）のうち、本来の解（逆算した置き方）に使わないマスへ石を置く
-      const keep = new Set(mirOrig.map(([mr, mc]) => mr * W + mc));
+      const keep = new Set([...pathCells, ...mirOrig.map(([mr, mc]) => mr * W + mc)]);
       const cand: number[] = [];
       for (const sl of sols) for (const c of sl.cells) if (!keep.has(c) && !cand.includes(c)) cand.push(c);
       if (!cand.length) break;
@@ -164,6 +199,7 @@ if (process.argv[1]?.endsWith('craft-place.ts')) {
     }
     if (sols.length !== 1) { st[sols.length === 0 ? 'none' : 'multi']++; continue; }
     const sol = sols[0]!;
+    if (process.env.SHARE === '1' && !(mirOrig.length === sol.cells.length && mirOrig.every(([mr, mc]) => sol.cells.includes(mr * W + mc)))) { st.diff++; continue; }
     // 「ここしかない」と見える置き方（1 枚で 1 本の光をほしへ届ける置き方）を集める
     const placedAll = new Map<number, number>();
     sol.cells.forEach((c, j) => placedAll.set(c, sol.dirs[j]!));
