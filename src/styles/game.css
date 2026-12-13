@@ -632,3 +632,13 @@
   outline: 2px solid var(--glass);
   outline-offset: 1px;
 }
+
+/* クリアカードの後ろ：夜空に合わせて暗く透かす（明るい白幕だと夜の盤が白くかすむ） */
+.overlay {
+  background: rgb(10 12 36 / 0.55);
+}
+.game-screen .message-card .next-btn {
+  background: linear-gradient(180deg, #ffe08a, #f3b94a);
+  color: #4a3410;
+  box-shadow: 0 8px 24px rgb(255 200 80 / 0.3);
+}
