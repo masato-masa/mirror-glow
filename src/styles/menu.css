@@ -9,51 +9,108 @@
   height: 100%;
 }
 .home-title {
+  margin-top: 18px;
   font-size: 2.2rem;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
+  color: var(--moon);
+  text-shadow: 0 0 24px rgb(255 212 90 / 0.35);
 }
-/* ホームの絵。ランプから出た光が、鏡・クリスタルを通ってほしに届く。 */
+.home-screen .home-buttons {
+  margin-top: 26px;
+}
+.home-screen .home-btn:not(.primary) {
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  color: var(--moon);
+}
+.home-screen .home-btn.primary {
+  background: linear-gradient(180deg, #ffe08a, #f3b94a);
+  color: #4a3410;
+  box-shadow: 0 8px 24px rgb(255 200 80 / 0.3);
+}
+.home-screen .icon-btn {
+  background: rgb(255 255 255 / 0.08);
+  color: var(--moon);
+}
+.home-screen .dev-pill {
+  color: var(--moon-soft);
+  background: rgb(255 255 255 / 0.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-beams .flow,
+  .hero-gem {
+    animation: none;
+  }
+}
+/* ホームの絵: ランプの光が鏡で曲がって、ほしに届く（このゲームの 1 手をそのまま見せる）。 */
 .home-hero {
   position: relative;
-  width: min(86vw, 320px);
-  aspect-ratio: 2 / 1;
+  width: min(80vw, 300px);
+  aspect-ratio: 16 / 11;
   margin: 0 auto;
-  background: var(--night);
-  border-radius: 22px;
-  box-shadow: var(--shadow-lg);
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgb(120 130 230 / 0.22), transparent 60%),
+    var(--night);
+  border-radius: 24px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 60px rgb(0 0 0 / 0.45);
   overflow: hidden;
 }
-.hero-beam {
+.hero-beams {
   position: absolute;
-  left: 14%;
-  right: 12%;
-  top: 50%;
-  height: 4px;
-  margin-top: -2px;
-  border-radius: 2px;
-  background: var(--beam-core);
-  box-shadow: 0 0 10px 3px var(--beam);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hero-beams polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hero-beams .glow {
+  stroke: var(--beam);
+  stroke-width: 7;
+  opacity: 0.5;
+  filter: blur(3px);
+}
+.hero-beams .core {
+  stroke: var(--beam-core);
+  stroke-width: 2.4;
+}
+.hero-beams .flow {
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-dasharray: 3 14;
+  animation: heroflow 1s linear infinite;
+}
+@keyframes heroflow {
+  to {
+    stroke-dashoffset: -17;
+  }
 }
 .home-hero img {
   position: absolute;
-  top: 50%;
   width: 24%;
-  transform: translateY(-50%);
+  transform: translate(-50%, -55%);
 }
 .hero-lamp {
-  left: 3%;
-  filter: drop-shadow(0 0 8px #ffd45a);
+  left: 18%;
+  top: 70%;
+  filter: drop-shadow(0 0 10px #ffd45a);
 }
 .hero-mirror {
-  left: 29%;
-}
-.hero-crystal {
-  left: 52%;
-  filter: drop-shadow(0 0 6px #8fd8ff);
+  left: 66%;
+  top: 70%;
 }
 .hero-gem {
-  left: 74%;
-  filter: drop-shadow(0 0 8px #ffd45a);
+  left: 66%;
+  top: 28%;
+  filter: drop-shadow(0 0 10px #ffd45a);
+  animation: herogem 2.4s ease-in-out infinite;
+}
+@keyframes herogem {
+  50% {
+    filter: drop-shadow(0 0 18px #ffd45a);
+  }
 }
 
 .home-art {

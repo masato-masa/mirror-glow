@@ -6,10 +6,15 @@ import { iconGear } from '../icons.ts';
 import { openDevSheet, openSettingsSheet } from '../sheets.ts';
 import type { Deps } from '../types.ts';
 
-/** ホームの絵。盤と同じ部品（ChatGPT 製）で、ランプ → 鏡 → ほし の光の道を見せる。 */
+/** ホームの絵。盤と同じ部品（ChatGPT 製）で、ランプ → 鏡で曲がる → ほし の光の道を見せる。 */
+const BEAM = '18,70 66,70 66,28';
 const art = (): string => `
 <div class="home-hero" aria-hidden="true">
-  <div class="hero-beam"></div>
+  <svg class="hero-beams" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <polyline class="glow" points="${BEAM}" vector-effect="non-scaling-stroke"/>
+    <polyline class="core" points="${BEAM}" vector-effect="non-scaling-stroke"/>
+    <polyline class="flow" points="${BEAM}" vector-effect="non-scaling-stroke"/>
+  </svg>
   <img class="hero-lamp" src="${lamp}" alt="" />
   <img class="hero-mirror" src="${mirror}" alt="" />
   <img class="hero-gem" src="${gemOn}" alt="" />

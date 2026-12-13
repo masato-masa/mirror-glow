@@ -62,6 +62,8 @@ export interface Segment {
   c0: number;
   r1: number;
   c1: number;
+  /** どの光か（b.sources の番号）。見た目の色分けにだけ使う */
+  k: number;
 }
 
 export interface Trace {
@@ -93,16 +95,16 @@ export function trace(b: Board, mask: number): Trace {
       const nr = r + DR[d];
       const nc = c + DC[d];
       if (nr < 0 || nr >= H || nc < 0 || nc >= W) {
-        segments.push({ r0: r, c0: c, r1: nr, c1: nc });
+        segments.push({ r0: r, c0: c, r1: nr, c1: nc, k: beam.k });
         break;
       }
       const key = (nr * W + nc) * 4 + d;
       const ch = b.rows[nr]![nc]!;
       if (ch === '#') {
-        segments.push({ r0: r, c0: c, r1: r + DR[d] * 0.5, c1: c + DC[d] * 0.5 });
+        segments.push({ r0: r, c0: c, r1: r + DR[d] * 0.5, c1: c + DC[d] * 0.5, k: beam.k });
         break;
       }
-      segments.push({ r0: r, c0: c, r1: nr, c1: nc });
+      segments.push({ r0: r, c0: c, r1: nr, c1: nc, k: beam.k });
       const cell = nr * W + nc;
       if (ch === '*') {
         beams[beam.k]!.hit = cell;

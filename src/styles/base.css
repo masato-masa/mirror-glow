@@ -17,12 +17,33 @@
   --ink-soft: var(--muted);
   --radius: 14px;
   --shadow: var(--shadow-xs);
+  /* Game Studios ブラッシュアップ: 画面全体を夜空にする（docs/gamestudio/brushup.md） */
+  --moon: #eef0ff;
+  --moon-soft: #a9b0e0;
+  --sky-top: #15183a;
+  --sky-bottom: #262b5e;
 }
 
 html,
 body {
   min-height: 100%;
   overscroll-behavior: none;
+}
+
+/* 夜空の地。小さな星がまたたく（固定の絵なので盤の操作では動かない） */
+body {
+  background-color: var(--sky-top);
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, rgb(255 255 255 / 0.7), transparent),
+    radial-gradient(1px 1px at 78% 9%, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(1.4px 1.4px at 64% 31%, rgb(255 255 255 / 0.45), transparent),
+    radial-gradient(1px 1px at 30% 72%, rgb(255 255 255 / 0.5), transparent),
+    radial-gradient(1.2px 1.2px at 88% 64%, rgb(255 255 255 / 0.55), transparent),
+    radial-gradient(1px 1px at 8% 88%, rgb(255 255 255 / 0.4), transparent),
+    radial-gradient(1.3px 1.3px at 46% 6%, rgb(255 255 255 / 0.5), transparent),
+    linear-gradient(180deg, var(--sky-top), var(--sky-bottom));
+  background-attachment: fixed;
+  color: var(--moon);
 }
 
 .app {
