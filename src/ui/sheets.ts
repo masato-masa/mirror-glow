@@ -2,14 +2,20 @@
 import { isOn, setOn, sfx } from './sfx.ts';
 import type { Progress } from './storage.ts';
 
-function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) => void): void {
+/** シートを開く。返り値の関数で閉じる（画面を離れるときに呼ぶと、シートが残らない）。 */
+function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) => void): () => void {
+  const opener = document.activeElement as HTMLElement | null;
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
-  overlay.innerHTML = `<div class="sheet">${body}</div>`;
+  overlay.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${body}</div>`;
   document.body.appendChild(overlay);
+  let closed = false;
   const close = (): void => {
+    if (closed) return;
+    closed = true;
     overlay.remove();
     document.removeEventListener('keydown', onKey);
+    if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
   };
   const onKey = (ev: KeyboardEvent): void => {
     if (ev.key === 'Escape') close();
@@ -20,18 +26,31 @@ function openSheet(body: string, wire?: (root: HTMLElement, close: () => void) =
     if (t === overlay || t.closest('.sheet-close')) close();
   });
   wire?.(overlay, close);
+  const title = overlay.querySelector<HTMLElement>('.sheet-title');
+  if (title) {
+    title.id = `sheet-title-${Date.now()}`;
+    overlay.querySelector('.sheet')!.setAttribute('aria-labelledby', title.id);
+  }
+  overlay.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  return close;
 }
 
-export function openHelpSheet(): void {
-  openSheet(
+export function openHelpSheet(): () => void {
+  return openSheet(
     `<h2 class="sheet-title">遊び方</h2>
-     <ul class="help-list" style="list-style:none;padding-left:0"><li>鏡をタップして向きを変え、ランプの光を星に届けます。光は分かれず、1本の光に星が1つ。ランプが複数あるときは、全部の光を同時に星へ当てます。</li></ul>
+     <ul class="help-list">
+       <li>鏡をタップすると向きが変わります（／ と ＼）。</li>
+       <li>光は鏡で直角に曲がり、星に当たるとそこで止まります。光は分かれません。</li>
+       <li>ランプが二つ以上ある面は、全部の光を同時に星へ届けるとクリアです。</li>
+       <li>くすんだ鏡（鋲の付いた鏡）は動かせません。</li>
+       <li>最短のタップ数でクリアすると ★3。ヒントは何度使っても大丈夫です。</li>
+     </ul>
      <button class="sheet-btn sheet-close" type="button">閉じる</button>`,
   );
 }
 
-export function openSettingsSheet(): void {
-  openSheet(
+export function openSettingsSheet(): () => void {
+  return openSheet(
     `<h2 class="sheet-title">設定</h2>
      <div class="sheet-row static">
        <span>効果音</span>
@@ -50,8 +69,8 @@ export function openSettingsSheet(): void {
   );
 }
 
-export function openDevSheet(store: Progress, refresh: () => void): void {
-  openSheet(
+export function openDevSheet(store: Progress, refresh: () => void): () => void {
+  return openSheet(
     `<h2 class="sheet-title">テストツール</h2>
      <p class="dev-note">本番では使わない、動作確認用のボタンです。</p>
      <button class="sheet-row unlock-all" type="button">全ステージ開放</button>

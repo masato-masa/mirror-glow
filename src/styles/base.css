@@ -57,3 +57,12 @@ body {
 .star.on {
   color: var(--star);
 }
+
+/* 横向きの幕: 夜の色に合わせ、文言を普通の日本語に（写しの chrome.css は触らず、ここで上書き） */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 1000px) {
+  body::after {
+    content: '↻ スマホを縦にしてね';
+    background: #1d2146;
+    color: #eef0ff;
+  }
+}

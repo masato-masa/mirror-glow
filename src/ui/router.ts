@@ -51,6 +51,13 @@ export class Router {
     else window.location.hash = next;
   }
 
+  /** 履歴を積まずに移る（戻る・次へなど。ブラウザの戻るで、いま出た面に戻らない） */
+  replace(r: Route): void {
+    const next = routeToHash(r);
+    if (window.location.hash === next) this.emit();
+    else window.location.replace(next);
+  }
+
   stop(): void {
     window.removeEventListener('hashchange', this.handler);
   }

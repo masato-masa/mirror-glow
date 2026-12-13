@@ -37,13 +37,16 @@ for (const [y0, y1] of rows) {
   const cols = spans(w, (x) => { for (let y = y0; y <= y1; y++) if (data[(y * w + x) * 4 + 3] > 0) return true; return false; });
   if (cols.length !== 3) throw new Error(`列 ${cols.length}`);
   for (const [x0, x1] of cols) {
+    const name = names[k++];
+    if (name === 'crystal') continue; // クリスタルは廃止（2026-12-05）。切り出さない
     let ty0 = y1, ty1 = y0;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (data[(y * w + x) * 4 + 3] > 0) { ty0 = Math.min(ty0, y); ty1 = Math.max(ty1, y); }
     await sharp(data, { raw: { width: w, height: h, channels: 4 } })
       .extract({ left: x0, top: ty0, width: x1 - x0 + 1, height: ty1 - ty0 + 1 })
       .resize({ width: 160, height: 160, fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-      .png({ compressionLevel: 9 })
-      .toFile(`src/assets/${names[k++]}.png`);
+      // パレット PNG（見た目はほぼ同じで 1/4 の重さ。スマホの読み込みが速い）
+      .png({ palette: true, quality: 90, effort: 10, compressionLevel: 9 })
+      .toFile(`src/assets/${name}.png`);
   }
 }
 console.log('done');

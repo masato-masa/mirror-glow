@@ -36,3 +36,8 @@ export function sprite(ch: string): string {
       return '';
   }
 }
+
+/** プレイ画面で初めて使う絵を先に読んでおく（ホームで呼ぶ。盤が出たとき絵が遅れて出ない） */
+export function preloadSprites(): void {
+  for (const src of [gemOff, wall]) new Image().src = src;
+}

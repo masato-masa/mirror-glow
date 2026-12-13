@@ -62,15 +62,15 @@
   bottom: 8%;
   height: 13%;
   border-radius: 50%;
-  background: rgb(0 0 0 / 0.42);
-  filter: blur(2px);
+  /* ぼかしフィルタの代わりにぼけた楕円を描く（見た目は同じで、描き直しが軽い） */
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.25) 60%, transparent);
   pointer-events: none;
 }
 .cell:has(> .wall)::before {
   left: 8%;
   right: 8%;
   height: 16%;
-  background: rgb(0 0 0 / 0.5);
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.58), rgb(0 0 0 / 0.3) 60%, transparent);
 }
 .cell.tap {
   cursor: pointer;
@@ -103,9 +103,6 @@
 }
 .lamp {
   filter: drop-shadow(0 0 8px #ffd45a);
-}
-.crystal {
-  filter: drop-shadow(0 0 6px #8fd8ff);
 }
 .mirror {
   /* 鏡のむきは左右反転で描く（／ = そのまま、＼ = 反転）。止まっている絵は class だけで決まり、
@@ -163,7 +160,7 @@
 }
 
 /* 最初の面だけ、押せる鏡を最初の 1 タップまでゆっくり脈打たせる（説明文なしで「押す」と分かる） */
-.board.first .cell.tap::after {
+.board.first .cell.tap.lead::after {
   content: '';
   position: absolute;
   inset: 2px;
@@ -200,11 +197,14 @@
 }
 
 .toast {
+  /* 盤の下の余白に出す（盤の一番下の列のランプや鏡を隠さない） */
   position: absolute;
   left: 50%;
-  bottom: 12px;
+  top: calc(100% + 8px);
   transform: translateX(-50%);
-  max-width: 90%;
+  z-index: 4;
+  width: max-content;
+  max-width: 94%;
   padding: 8px 14px;
   border-radius: 999px;
   background: rgb(0 0 0 / 0.7);
@@ -234,6 +234,8 @@
 .stars .star {
   position: static;
   display: inline-block;
+  width: 52px;
+  height: 52px;
   clip-path: none;
   background: none;
   color: var(--star-off);
@@ -242,6 +244,20 @@
 }
 .stars .star.on {
   color: var(--star);
+}
+/* 盤と同じ星の絵で ★ を見せる */
+.stars .star img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.stars .star:not(.on) img {
+  opacity: 0.45;
+  filter: saturate(0.4);
+}
+.stars .star.on img {
+  filter: drop-shadow(0 0 10px rgb(255 212 90 / 0.75));
 }
 @keyframes starin {
   from {
@@ -256,6 +272,15 @@
 .message-buttons {
   display: grid;
   gap: 8px;
+}
+
+/* 背の低い画面: 案内は盤のすぐ下に小さく（下のボタンにかぶる時間を短く見せる） */
+@media (max-height: 640px) {
+  .toast {
+    top: calc(100% + 4px);
+    padding: 6px 12px;
+    font-size: 12px;
+  }
 }
 
 /* 幅 340px 以下（320 幅）: 余白を詰めて、マスを 44px 以上に保つ */
@@ -472,9 +497,18 @@
 .lampcell.h3 > .lamp {
   filter: hue-rotate(80deg) drop-shadow(0 0 10px var(--hue));
 }
-/* ほしは、届いた光の色でかがやく */
+/* ほしは、届いた光の色でかがやく（星の絵もその光の色に染める。ランプと同じ色の回し方） */
 .cell.on > .gem {
   filter: drop-shadow(0 0 8px var(--hue, #ffd45a)) drop-shadow(0 0 2px #fff);
+}
+.cell.on.h1 > .gem {
+  filter: hue-rotate(150deg) saturate(1.2) drop-shadow(0 0 8px var(--hue)) drop-shadow(0 0 2px #fff);
+}
+.cell.on.h2 > .gem {
+  filter: hue-rotate(290deg) saturate(1.1) drop-shadow(0 0 8px var(--hue)) drop-shadow(0 0 2px #fff);
+}
+.cell.on.h3 > .gem {
+  filter: hue-rotate(80deg) drop-shadow(0 0 8px var(--hue)) drop-shadow(0 0 2px #fff);
 }
 .cell.on::before {
   background: radial-gradient(closest-side, var(--hue, #ffd45a), transparent);
@@ -498,14 +532,18 @@
   stroke-linejoin: round;
 }
 .beam .glow {
+  /* ぼかしは SVG の filter（盤の座標でぼかす。game.ts の #beamGlow） */
   stroke: var(--hue);
   stroke-width: 0.26;
-  opacity: 0.45;
-  filter: blur(3px);
+  opacity: 0.6;
 }
 .beam .core {
+  /* 芯も光の色。2 本の光が同じ所を通っても、どちらの光か読める */
+  stroke: var(--hue);
+  stroke-width: 0.08;
+}
+.beam.h0 .core {
   stroke: var(--hue-core);
-  stroke-width: 0.075;
 }
 /* 光の粒がランプから先へ流れる（向きが分かる） */
 .beam .flow {
@@ -515,9 +553,29 @@
   opacity: 0.9;
   animation: flow 0.9s linear infinite;
 }
+/* 2 本目の光は粒の形も変える（色が分かりにくい人にも見分けがつく） */
+.beam.h1 .flow {
+  stroke-dasharray: 0.22 0.28;
+}
 @keyframes flow {
   to {
     stroke-dashoffset: -0.5;
+  }
+}
+/* 引き直すときは、光が伸びきってから粒と火花を出す */
+.beam.draw .flow {
+  animation:
+    flow 0.9s linear infinite,
+    beamin 0.12s 0.28s both;
+}
+.beam.draw .spark {
+  animation:
+    beamin 0.12s 0.28s both,
+    spark 0.7s 0.4s ease-in-out infinite alternate;
+}
+@keyframes beamin {
+  from {
+    opacity: 0;
   }
 }
 /* 向きが変わった光は、ランプから一気に引き直す */
@@ -550,11 +608,16 @@
 
 /* ヒント: 押したあとの光の道を点線で */
 .beams .preview polyline {
-  stroke: #bfeaff;
+  stroke: var(--hue, #bfeaff);
   stroke-width: 0.07;
   stroke-dasharray: 0.12 0.12;
   opacity: 0.9;
   animation: previewblink 600ms ease-in-out infinite alternate;
+}
+/* ヒントの点線を見せている間は、今の光を薄くする */
+.board.previewing .beam {
+  opacity: 0.3;
+  transition: opacity 0.2s;
 }
 @keyframes previewblink {
   to {
@@ -624,6 +687,18 @@
   .beam.draw .core {
     animation: none;
     stroke-dasharray: none;
+  }
+  .beam.draw .flow,
+  .beam.draw .spark,
+  .board.win .beam .glow,
+  .board.win .cell.on > .gem,
+  .cell.pop > .gem,
+  .cell.turn > .mirror,
+  .ripple,
+  .stars .star,
+  .board.first .cell.tap.lead::after,
+  .cell.hint::after {
+    animation: none;
   }
 }
 

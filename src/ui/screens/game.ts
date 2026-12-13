@@ -4,6 +4,7 @@ import { nextTap } from '../../solver.ts';
 import { iconBack, iconGear, iconHelp, iconHint, iconReset, iconUndo } from '../icons.ts';
 import { GEM_OFF, GEM_ON, sprite } from '../sprites.ts';
 import { openHelpSheet, openSettingsSheet } from '../sheets.ts';
+import { seen } from '../storage.ts';
 import { sfx } from '../sfx.ts';
 import type { Deps } from '../types.ts';
 
@@ -13,7 +14,20 @@ const stageNo = (id: string): number => ALL_LEVELS.findIndex((l) => l.id === id)
 
 /** 光の色の数（ランプごとに色を変える。4 つめ以降はくり返す） */
 const HUES = 4;
-const ARROW = ['↑', '→', '↓', '←'];
+const DIRNAME = ['上', '右', '下', '左'];
+
+/** 初めて出る部品を一度だけ案内する面（盤の中身から決める。面のデータは変えない） */
+const firstWith = (test: (rows: string[]) => boolean): string | undefined => ALL_LEVELS.find((l) => test(l.rows))?.id;
+const lampCount = (rows: string[]): number => rows.join('').replace(/[^\^>v<HI]/g, '').length;
+const INTRO: Record<string, string> = {};
+{
+  const fixed = firstWith((rows) => /[ab]/.test(rows.join('')));
+  const two = firstWith((rows) => lampCount(rows) >= 2);
+  const twin = firstWith((rows) => /[HI]/.test(rows.join('')));
+  if (fixed) INTRO[fixed] = 'くすんだ鏡（鋲付き）は動かせません';
+  if (two) INTRO[two] = 'ランプが二つ。両方の星を同時にともそう';
+  if (twin) INTRO[twin] = 'このランプは光を 2 本出します';
+}
 
 /** 光 1 本ぶんの線分を、ランプからの折れ線の点にまとめる（盤の座標、マスの中心 = +0.5） */
 function beamPoints(segs: Segment[]): [number, number][] {
@@ -44,6 +58,11 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     return () => {};
   }
   const level = def;
+  // まだ開いていない面を URL で直接開いたときは、ステージ選択へ
+  if (!level.hand && !deps.store.isUnlocked(level.id)) {
+    deps.replace({ screen: 'select' });
+    return () => {};
+  }
   const board: Board = boardOf(level);
   // 「鏡を置く」型（試作）: 手持ちの鏡を空きマスに置く。置いた鏡は固定の鏡（a / b）として光を追う。
   const hand = level.hand ?? 0;
@@ -69,7 +88,6 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   let taps = 0;
   let winTimer = 0;
   let toastTimer = 0;
-  let hintTimer = 0;
   let disposed = false;
   let cleared = false;
   let prevLit = 0;
@@ -82,11 +100,12 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     return lampCells.indexOf(cell) % HUES;
   });
   const emitters = new Map<number, string>();
-  board.sources.forEach((s, k) => {
+  board.sources.forEach((s) => {
     const cell = s.r * W + s.c;
     emitters.set(cell, (emitters.get(cell) ?? '') + `<i class="emit d${s.dir}" aria-hidden="true"></i>`);
-    void k;
   });
+  // 最初の面は、正解の 1 枚だけを脈打たせる（光に関係ない鏡は光らせない）
+  const lead = level.id === ALL_LEVELS[0]!.id ? board.mirrors[nextTap(board, 0) ?? -1] : undefined;
 
   let cells = '';
   for (let r = 0; r < H; r++) {
@@ -98,13 +117,17 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       const hueCls = lamp >= 0 ? ` lampcell h${lamp % HUES}` : '';
       const label =
         lamp >= 0
-          ? ` role="img" aria-label="ランプ ${board.sources.filter((s) => s.r * W + s.c === i).map((s) => ARROW[s.dir]).join('')}"`
+          ? ` role="img" aria-label="ランプ（${board.sources.filter((s) => s.r * W + s.c === i).map((s) => DIRNAME[s.dir]).join('と')}向き）"`
           : tappable
             ? ` role="button" tabindex="0" aria-label="${ch === '.' ? '空きマス' : '鏡'}"`
             : ch === '*'
               ? ' role="img" aria-label="星"'
-              : '';
-      cells += `<div class="cell${tappable ? ' tap' : ''}${hueCls}" data-i="${i}" data-k="${ch}"${label}>${sprite(ch)}${emitters.get(i) ?? ''}</div>`;
+              : ch === 'a' || ch === 'b'
+                ? ` role="img" aria-label="動かない鏡（${ch === 'a' ? '右上がり' : '右下がり'}）"`
+                : ch === '#'
+                  ? ' role="img" aria-label="壁"'
+                  : '';
+      cells += `<div class="cell${tappable ? ' tap' : ''}${i === lead ? ' lead' : ''}${hueCls}" data-i="${i}" data-k="${ch}"${label}>${sprite(ch)}${emitters.get(i) ?? ''}</div>`;
     }
   }
 
@@ -113,9 +136,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       <header class="header">
         <div class="header-row">
           <div class="header-left"><button class="icon-btn back-btn" type="button" aria-label="戻る">${iconBack()}</button></div>
-          <h1 class="title">${hand ? 'ためし（鏡を置く）' : `ステージ ${stageNo(level.id)}`}</h1>
+          <h1 class="title">${hand ? '鏡を置く' : `ステージ ${stageNo(level.id)}`}</h1>
           <div class="header-actions">
-            <button class="icon-btn help-btn" type="button" aria-label="遊びかた">${iconHelp()}</button>
+            <button class="icon-btn help-btn" type="button" aria-label="遊び方">${iconHelp()}</button>
             <button class="icon-btn settings-btn" type="button" aria-label="設定">${iconGear()}</button>
           </div>
         </div>
@@ -125,10 +148,11 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         </div>
       </header>
       <div class="board-wrap">
-        <div class="board${level.id === '1-1' ? ' first' : ''}" style="--cols:${W};--rows:${H}">
+        <div class="board${lead !== undefined ? ' first' : ''}" style="--cols:${W};--rows:${H}">
           ${cells}
           <svg class="beams" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"></svg>
-          <div class="toast" hidden></div>
+          <svg class="beams flows" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div class="toast" role="status" aria-live="polite" hidden></div>
         </div>
       </div>
       <footer class="footer">
@@ -137,14 +161,14 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         <span class="tool-col"><button class="tool hint-btn" type="button" aria-label="ヒント">${iconHint()}</button><span class="tool-label" aria-hidden="true">ヒント</span></span>
       </footer>
       <div class="overlay game-message" hidden>
-        <div class="sheet message-card">
-          <p class="message-title">クリア!</p>
+        <div class="sheet message-card" role="dialog" aria-modal="true" aria-labelledby="clear-title">
+          <p class="message-title" id="clear-title">${next || hand ? 'クリア!' : '全ステージクリア!'}</p>
           <div class="stars"></div>
           <p class="message-moves"></p>
           <div class="message-buttons">
             <button class="sheet-btn next-btn" type="button">次へ</button>
             <button class="sheet-btn quiet again-btn" type="button">もう一度</button>
-            <button class="sheet-btn quiet select-btn" type="button">ステージせんたく</button>
+            <button class="sheet-btn quiet select-btn" type="button">${hand ? 'ホームへ' : 'ステージ選択'}</button>
           </div>
         </div>
       </div>
@@ -152,7 +176,8 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
 
   const q = <T extends HTMLElement | SVGElement>(sel: string): T => root.querySelector<T>(sel)!;
   const boardEl = q<HTMLElement>('.board');
-  const beamsEl = q<SVGElement>('.beams');
+  const beamsEl = q<SVGElement>('.beams:not(.flows)');
+  const flowsEl = q<SVGElement>('.beams.flows');
   const toastEl = q<HTMLElement>('.toast');
   const tapsEl = q<HTMLElement>('.taps');
   const litEl = q<HTMLElement>('.lit');
@@ -170,7 +195,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   function render(play = false): void {
     const t = trace(traceBoard(), hand ? 0 : mask);
     const paths: string[] = [];
-    let svg = '';
+    // にじみは盤の座標（1 マス = 1）でぼかす。CSS の blur(px) だとマス数ぶんぼけて消えてしまう
+    let svg = `<defs><filter id="beamGlow" filterUnits="userSpaceOnUse" x="-1" y="-1" width="${W + 2}" height="${H + 2}"><feGaussianBlur stdDeviation="0.09"/></filter></defs>`;
+    let flows = '';
     t.beams.forEach((bm, k) => {
       const pts = beamPoints(t.segments.filter((s) => s.k === k));
       if (pts.length < 2) {
@@ -185,11 +212,18 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       const hit = bm.hit >= 0;
       // 壁や盤の外で光が止まったところに小さな火花。ほしに届いた光は、ほしが光る
       const spark = hit ? '' : `<circle class="spark" cx="${end[0]}" cy="${end[1]}" r="0.11"/>`;
-      svg += `<g class="beam h${hueOf[k]}${redraw ? ' draw' : ''}${hit ? ' hit' : ''}" style="--len:${len.toFixed(3)}">`
-        + `<polyline class="glow" points="${attr}"/><polyline class="core" points="${attr}"/><polyline class="flow" points="${attr}"/>${spark}</g>`;
+      const cls = `beam h${hueOf[k]}${redraw ? ' draw' : ''}${hit ? ' hit' : ''}`;
+      svg += `<g class="${cls}" style="--len:${len.toFixed(3)}">`
+        + `<polyline class="glow" points="${attr}" filter="url(#beamGlow)"/><polyline class="core" points="${attr}"/></g>`;
+      // 流れる光の粒と火花は別の層に置く（動くものと、ぼかした光を同じ絵にしない＝毎フレームのぼかし直しを避ける）
+      flows += `<g class="${cls}"><polyline class="flow" points="${attr}"/>${spark}</g>`;
     });
+    // 光の道が変わっていなければ描き直さない（流れる粒が飛ばない）
+    if (paths.join('|') !== prevPaths.join('|') || !beamsEl.firstChild) {
+      beamsEl.innerHTML = svg;
+      flowsEl.innerHTML = flows;
+    }
     prevPaths = paths;
-    beamsEl.innerHTML = svg;
     // どの光がどのほしをつけたか（ほしの光り方をその光の色にする）
     const hueAt = new Map<number, number>();
     t.beams.forEach((bm, k) => bm.hit >= 0 && hueAt.set(bm.hit, hueOf[k]!));
@@ -238,6 +272,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     prevLit = n;
     if (n === board.stars.length && !cleared) {
       cleared = true;
+      // 記録はクリアした瞬間に残す（カードが出る前に画面を離れても消えない）
+      if (!hand) deps.store.record(level.id, starsFor(taps, level.par), taps);
+      clearHint();
       boardEl.classList.add('win');
       winTimer = window.setTimeout(showClear, play ? 950 : 520);
     }
@@ -248,31 +285,40 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   }
   render();
 
-  const toast = (t: string): void => {
+  const toast = (t: string, ms = 1800): void => {
     toastEl.textContent = t;
     toastEl.hidden = false;
     window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => (toastEl.hidden = true), 1800);
+    toastTimer = window.setTimeout(() => (toastEl.hidden = true), ms);
   };
 
-  if (hand) toast(`鏡を ${hand} 枚おいて、ほしを全部ともそう`);
+  if (hand) toast(`鏡を${hand}枚置いて、星を全部ともそう`, 3500);
+  else if (lead !== undefined && !deps.store.isCleared(level.id)) toast('光っている鏡をタップしてみよう', 3500);
+  else if (INTRO[level.id] && !seen.has(`intro:${level.id}`)) {
+    toast(INTRO[level.id]!, 3500);
+    seen.add(`intro:${level.id}`);
+  }
 
   function showClear(): void {
     if (disposed) return;
     const stars = hand ? 3 : starsFor(taps, level.par);
-    if (!hand) deps.store.record(level.id, stars, taps);
     sfx.clear();
-    q('.stars').innerHTML = hand ? '' : [0, 1, 2].map((i) => `<span class="star${i < stars ? ' on' : ''}" style="--i:${i}">★</span>`).join('');
+    q('.stars').innerHTML = hand
+      ? ''
+      : [0, 1, 2].map((i) => `<span class="star${i < stars ? ' on' : ''}" style="--i:${i}"><img src="${i < stars ? GEM_ON : GEM_OFF}" alt="" /></span>`).join('');
+    q('.stars').setAttribute('role', 'img');
+    q('.stars').setAttribute('aria-label', `★ ${stars} / 3`);
     q('.message-moves').textContent = hand
       ? `鏡 ${placed.size} 枚でともした!`
       : taps <= level.par ? `${taps} タップ — 最短!` : `${taps} タップ ・ あと ${taps - level.par} 減らすと ★3`;
     msg.hidden = false;
+    q<HTMLElement>(next ? '.next-btn' : '.again-btn').focus({ preventScroll: true });
   }
 
   function clearHint(): void {
     cellEls.forEach((e) => e.classList.remove('hint'));
     beamsEl.querySelector('.preview')?.remove();
-    window.clearTimeout(hintTimer);
+    boardEl.classList.remove('previewing');
   }
 
   /** タップしたマスに、光の輪が広がる */
@@ -319,6 +365,8 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     const k = board.mirrors.indexOf(cell);
     if (k < 0) {
       sfx.nope();
+      const ch = board.rows[Math.floor(cell / W)]![cell % W]!;
+      if (ch === 'a' || ch === 'b') toast('この鏡は動かせません');
       const c = cellEls[cell]!;
       c.classList.remove('nope');
       void c.offsetWidth;
@@ -349,8 +397,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     undoBtn.disabled = true;
     msg.hidden = true;
     boardEl.classList.remove('win');
-    if (level.id === '1-1') boardEl.classList.add('first');
+    if (lead !== undefined) boardEl.classList.add('first');
     clearHint();
+    sfx.undo();
     render();
   };
 
@@ -386,20 +435,24 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       toast('ここからは難しそう。一つ戻してみよう');
       return;
     }
+    boardEl.classList.remove('first');
+    boardEl.classList.add('previewing');
+    sfx.hint();
     cellEls[board.mirrors[k]!]!.classList.add('hint');
     // その 1 タップのあとの光の道すじを、点滅する点線で見せる（押す前に結果が分かる）
     const after = trace(board, mask ^ (1 << k));
+    // 光ごとに、その光の色の点線。次にタップするまで残す
     const lines = after.beams
-      .map((_, j) => beamPoints(after.segments.filter((sg) => sg.k === j)))
-      .filter((pts) => pts.length > 1)
-      .map((pts) => `<polyline points="${ptsAttr(pts)}"/>`)
+      .map((_, j) => [j, beamPoints(after.segments.filter((sg) => sg.k === j))] as const)
+      .filter(([, pts]) => pts.length > 1)
+      .map(([j, pts]) => `<polyline class="h${hueOf[j]}" points="${ptsAttr(pts)}"/>`)
       .join('');
     beamsEl.insertAdjacentHTML('beforeend', `<g class="preview">${lines}</g>`);
-    hintTimer = window.setTimeout(clearHint, 3500);
   };
 
   // 指を置いた瞬間に反応する
   const onPointerDown = (ev: PointerEvent): void => {
+    if (ev.button !== 0) return; // 右・中ボタンでは返さない
     const c = (ev.target as HTMLElement).closest<HTMLElement>('.cell');
     if (!c || !boardEl.contains(c)) return;
     ev.preventDefault();
@@ -409,18 +462,20 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
 
   const onClick = (ev: Event): void => {
     const t = ev.target as HTMLElement;
-    if (t.closest('.back-btn')) deps.go({ screen: hand ? 'home' : 'select' });
-    else if (t.closest('.help-btn')) openHelpSheet();
-    else if (t.closest('.settings-btn')) openSettingsSheet();
+    if (t.closest('.back-btn')) deps.replace({ screen: hand ? 'home' : 'select' });
+    else if (t.closest('.help-btn')) sheets.push(openHelpSheet());
+    else if (t.closest('.settings-btn')) sheets.push(openSettingsSheet());
     else if (t.closest('.undo-btn')) undo();
     else if (t.closest('.retry-btn')) reset();
     else if (t.closest('.hint-btn')) hint();
-    else if (t.closest('.next-btn') && next) deps.go({ screen: 'play', levelId: next });
+    else if (t.closest('.next-btn') && next) deps.replace({ screen: 'play', levelId: next });
     else if (t.closest('.again-btn')) reset();
-    else if (t.closest('.select-btn')) deps.go({ screen: hand ? 'home' : 'select' });
+    else if (t.closest('.select-btn')) deps.replace({ screen: hand ? 'home' : 'select' });
   };
+  const sheets: (() => void)[] = [];
   root.addEventListener('click', onClick);
   const onKey = (ev: KeyboardEvent): void => {
+    if (document.querySelector('body > .overlay')) return; // シートが開いている間は盤を動かさない
     const cell = (ev.target as HTMLElement).closest?.<HTMLElement>('.cell.tap');
     if (cell && (ev.key === 'Enter' || ev.key === ' ')) {
       ev.preventDefault();
@@ -435,7 +490,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     disposed = true;
     window.clearTimeout(winTimer);
     window.clearTimeout(toastTimer);
-    window.clearTimeout(hintTimer);
+    sheets.forEach((close) => close());
     boardEl.removeEventListener('pointerdown', onPointerDown);
     root.removeEventListener('click', onClick);
     window.removeEventListener('keydown', onKey);

@@ -32,12 +32,16 @@ const kv = {
 export class Progress {
   private data: Record<string, Rec> = {};
   constructor() {
+    this.load();
+  }
+  /** 保存先から読み直す（別のタブで進めた記録を上書きしないように、書く前にも呼ぶ） */
+  private load(): void {
     try {
       const raw = kv.get(KEY);
       const p = raw ? (JSON.parse(raw) as Record<string, Rec>) : {};
       if (p && typeof p === 'object') this.data = p;
     } catch {
-      this.data = {};
+      /* 読めなければ今の記録のまま */
     }
   }
   private save(): void {
@@ -58,6 +62,7 @@ export class Progress {
     return i === 0 || this.isCleared(ALL_LEVELS[i - 1]!.id);
   }
   record(id: string, stars: 1 | 2 | 3, taps: number): void {
+    this.load();
     const p = this.data[id];
     this.data[id] = { stars: p && p.stars > stars ? p.stars : stars, taps: p && p.taps < taps ? p.taps : taps };
     this.save();
@@ -86,5 +91,18 @@ export const settings = {
   },
   setSfx(v: boolean): void {
     kv.set('mirrorglow:sfx', v ? '1' : '0');
+  },
+};
+
+/** 一度だけ見せる案内（初めて出る部品の説明など）を見たかどうか */
+const SEEN_KEY = 'mirrorglow:seen';
+export const seen = {
+  has(k: string): boolean {
+    return (kv.get(SEEN_KEY) ?? '').split(',').includes(k);
+  },
+  add(k: string): void {
+    if (this.has(k)) return;
+    const cur = kv.get(SEEN_KEY);
+    kv.set(SEEN_KEY, cur ? `${cur},${k}` : k);
   },
 };

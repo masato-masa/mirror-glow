@@ -4,4 +4,6 @@ import type { Progress } from './storage.ts';
 export interface Deps {
   store: Progress;
   go: (r: Route) => void;
+  /** 履歴を積まずに移る */
+  replace: (r: Route) => void;
 }

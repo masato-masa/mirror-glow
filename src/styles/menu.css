@@ -123,3 +123,13 @@
   font-weight: 700;
   font-size: 15px;
 }
+
+/* 背の低い画面（320×568 など）: 設定ボタンと絵のカードが重ならないよう、絵を少し小さく下げる */
+@media (max-height: 640px) {
+  .home-screen.app-home {
+    padding-top: calc(64px + env(safe-area-inset-top));
+  }
+  .home-hero {
+    width: min(64vw, 220px);
+  }
+}
