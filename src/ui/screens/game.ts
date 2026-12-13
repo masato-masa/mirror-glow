@@ -278,6 +278,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   /** タップしたマスに、光の輪が広がる */
   const ripple = (cell: number): void => {
     const c = cellEls[cell]!;
+    c.classList.remove('turn');
+    void c.offsetWidth;
+    c.classList.add('turn');
     c.querySelector('.ripple')?.remove();
     const r = document.createElement('span');
     r.className = 'ripple';

@@ -108,13 +108,35 @@
   filter: drop-shadow(0 0 6px #8fd8ff);
 }
 .mirror {
-  /* タップで「回る」: 縦の軸で裏返す。3D の回転だと端末によって裏返った絵にならないことがあるので、
-     左右の拡大率を 1 → -1 に動かして回って見せる（途中で細くなり、少し行きすぎて戻る）。 */
-  transition: transform 380ms cubic-bezier(0.34, 1.5, 0.5, 1);
+  /* 鏡のむきは左右反転で描く（／ = そのまま、＼ = 反転）。止まっている絵は class だけで決まり、
+     回る動きはタップしたときだけの一回きりのアニメーション（.turn）。
+     3D 回転 + transition だと、端末によって ＼ の鏡が ／ の絵のまま残ることがあった。 */
   transform: scaleX(1);
 }
 .cell.back > .mirror {
   transform: scaleX(-1);
+}
+.cell.slash.turn > .mirror {
+  animation: turn-slash 380ms cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+.cell.back.turn > .mirror {
+  animation: turn-back 380ms cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+@keyframes turn-slash {
+  from {
+    transform: scaleX(-1);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes turn-back {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(-1);
+  }
 }
 .cell.tap:active > .mirror {
   filter: brightness(1.15);
