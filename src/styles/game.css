@@ -108,12 +108,13 @@
   filter: drop-shadow(0 0 6px #8fd8ff);
 }
 .mirror {
-  /* タップで「回る」: 縦の軸を中心に半回転（途中で薄くなり、少し行きすぎて戻る）。終点は左右反転と同じ絵 */
+  /* タップで「回る」: 縦の軸で裏返す。3D の回転だと端末によって裏返った絵にならないことがあるので、
+     左右の拡大率を 1 → -1 に動かして回って見せる（途中で細くなり、少し行きすぎて戻る）。 */
   transition: transform 380ms cubic-bezier(0.34, 1.5, 0.5, 1);
-  transform: perspective(320px) rotateY(0deg);
+  transform: scaleX(1);
 }
 .cell.back > .mirror {
-  transform: perspective(320px) rotateY(180deg);
+  transform: scaleX(-1);
 }
 .cell.tap:active > .mirror {
   filter: brightness(1.15);
