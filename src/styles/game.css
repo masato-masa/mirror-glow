@@ -603,3 +603,9 @@
     stroke-dasharray: none;
   }
 }
+
+/* キーボードで選んだマスの枠 */
+.cell.tap:focus-visible {
+  outline: 2px solid var(--glass);
+  outline-offset: 1px;
+}

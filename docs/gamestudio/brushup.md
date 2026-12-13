@@ -34,7 +34,7 @@ Claude Code Game Studios（https://github.com/Donchitos/Claude-Code-Game-Studios
 | game-designer | クリアがカードの表示だけ | 光が強まり、星が跳ねてからカード（0.95 秒）。カードも夜空の色 |
 | sound-designer | 鏡の音が毎回まったく同じ | 音の高さをわずかに揺らし、ガラスの余韻を足す |
 | art-director | ホームの絵が一直線で、鏡が光を曲げていない | ランプ → 鏡で曲がる → 星、の 1 手を見せる絵に。光の粒が流れる |
-| accessibility | 動きが増えた | `prefers-reduced-motion` で流れ・点滅・引き直しを止める。ランプに向きの読み上げ名 |
+| accessibility | 動きが増えた。盤のマスが読み上げにもキーボードにも出てこない | `prefers-reduced-motion` で流れ・点滅・引き直しを止める。鏡・星・ランプに読み上げ名（鏡は今の向き）、鏡は Tab で選んで Enter・スペースでも回せる |
 
 ## バランス確認（balance-check）
 

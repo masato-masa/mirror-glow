@@ -96,7 +96,14 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       const tappable = board.mirrors.includes(i) || (hand > 0 && ch === '.');
       const lamp = lampCells.indexOf(i);
       const hueCls = lamp >= 0 ? ` lampcell h${lamp % HUES}` : '';
-      const label = lamp >= 0 ? ` aria-label="ランプ ${board.sources.filter((s) => s.r * W + s.c === i).map((s) => ARROW[s.dir]).join('')}"` : '';
+      const label =
+        lamp >= 0
+          ? ` role="img" aria-label="ランプ ${board.sources.filter((s) => s.r * W + s.c === i).map((s) => ARROW[s.dir]).join('')}"`
+          : tappable
+            ? ` role="button" tabindex="0" aria-label="${ch === '.' ? '空きマス' : '鏡'}"`
+            : ch === '*'
+              ? ' role="img" aria-label="星"'
+              : '';
       cells += `<div class="cell${tappable ? ' tap' : ''}${hueCls}" data-i="${i}" data-k="${ch}"${label}>${sprite(ch)}${emitters.get(i) ?? ''}</div>`;
     }
   }
@@ -191,6 +198,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       const slash = isSlash(board, i, mask);
       el.classList.toggle('slash', slash);
       el.classList.toggle('back', !slash);
+      el.setAttribute('aria-label', `鏡 ${slash ? '／' : '＼'}`);
     }
     if (hand) {
       for (let i = 0; i < W * H; i++) {
@@ -212,6 +220,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       const was = el.classList.contains('on');
       el.classList.toggle('on', on);
       for (let h = 0; h < HUES; h++) el.classList.toggle(`h${h}`, on && hueAt.get(i) === h);
+      el.setAttribute('aria-label', on ? '星（ついた）' : '星');
       if (on !== was) el.querySelector<HTMLImageElement>('img')!.src = on ? GEM_ON : GEM_OFF;
       if (on && !was && play) {
         el.classList.remove('pop');
@@ -409,6 +418,12 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
   };
   root.addEventListener('click', onClick);
   const onKey = (ev: KeyboardEvent): void => {
+    const cell = (ev.target as HTMLElement).closest?.<HTMLElement>('.cell.tap');
+    if (cell && (ev.key === 'Enter' || ev.key === ' ')) {
+      ev.preventDefault();
+      flip(Number(cell.dataset.i));
+      return;
+    }
     if (ev.key === 'z' || ev.key === 'Backspace') undo();
   };
   window.addEventListener('keydown', onKey);
