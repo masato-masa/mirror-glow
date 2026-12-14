@@ -510,6 +510,50 @@
 .cell.on.h3 > .gem {
   filter: hue-rotate(80deg) drop-shadow(0 0 8px var(--hue)) drop-shadow(0 0 2px #fff);
 }
+/* 色の付いた光と星（2026-12-14）: 4 = 赤、5 = 青、6 = 紫。ランプと星の絵は、今の絵の色を回して使う */
+.h4 {
+  --hue: #ff6b6b;
+  --hue-core: #ffe2e2;
+  --tint: hue-rotate(-48deg) saturate(1.7);
+}
+.h5 {
+  --hue: #5f97ff;
+  --hue-core: #e2ecff;
+  --tint: hue-rotate(178deg) saturate(1.5);
+}
+.h6 {
+  --hue: #c38bff;
+  --hue-core: #f3e7ff;
+  --tint: hue-rotate(228deg) saturate(1.3);
+}
+.lampcell.h4 > .lamp,
+.lampcell.h5 > .lamp {
+  filter: var(--tint) drop-shadow(0 0 10px var(--hue));
+}
+/* 色の付いた星は、ついていないときも色が分かるように暗く染めておく */
+.cell.tinted > .gem {
+  filter: var(--tint) brightness(0.5) saturate(0.7);
+  opacity: 0.85;
+}
+/* 紫の星に片方の光だけ届いた: 少しだけ明るく、ゆっくり脈打つ */
+.cell.tinted.half > .gem {
+  filter: var(--tint) brightness(0.8) drop-shadow(0 0 5px var(--hue));
+  opacity: 1;
+  animation: halfpulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes halfpulse {
+  to {
+    filter: var(--tint) brightness(0.65) drop-shadow(0 0 2px var(--hue));
+  }
+}
+.cell.tinted.on > .gem {
+  filter: var(--tint) drop-shadow(0 0 8px var(--hue)) drop-shadow(0 0 2px #fff);
+  opacity: 1;
+}
+/* 赤と青の光は、粒の形も変える（色が分かりにくい人にも見分けがつく） */
+.beam.h5 .flow {
+  stroke-dasharray: 0.22 0.28;
+}
 .cell.on::before {
   background: radial-gradient(closest-side, var(--hue, #ffd45a), transparent);
   filter: blur(4px);
@@ -678,6 +722,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .beam .flow,
+  .cell.tinted.half > .gem,
   .emit,
   .beam .spark,
   .beams .preview polyline {

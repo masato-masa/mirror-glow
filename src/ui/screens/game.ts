@@ -12,8 +12,12 @@ import type { Deps } from '../types.ts';
 /** 画面の見出し用: 全ステージを通した番号（1 始まり） */
 const stageNo = (id: string): number => ALL_LEVELS.findIndex((l) => l.id === id) + 1;
 
-/** 光の色の数（ランプごとに色を変える。4 つめ以降はくり返す） */
+/** 色なしの光の色の数（ランプごとに色を変える。4 つめ以降はくり返す） */
 const HUES = 4;
+/** 色の付いた光と星の色の番号（h4 赤・h5 青・h6 紫）。CSS の .h4〜.h6 */
+const COLOR_HUE: Record<string, number> = { r: 4, b: 5, p: 6 };
+const ALL_HUES = 7;
+const COLOR_NAME: Record<string, string> = { r: '赤い', b: '青い', p: '紫の' };
 const DIRNAME = ['上', '右', '下', '左'];
 
 /** 初めて出る部品を一度だけ案内する面（盤の中身から決める。面のデータは変えない） */
@@ -27,6 +31,10 @@ const INTRO: Record<string, string> = {};
   if (fixed) INTRO[fixed] = 'くすんだ鏡（鋲付き）は動かせません';
   if (two) INTRO[two] = 'ランプが二つ。両方の星を同時にともそう';
   if (twin) INTRO[twin] = 'このランプは光を 2 本出します';
+  const colored = ALL_LEVELS.find((l) => /[rb]/.test((l.paint ?? []).join('')))?.id;
+  const purple = ALL_LEVELS.find((l) => /p/.test((l.paint ?? []).join('')))?.id;
+  if (colored) INTRO[colored] = '赤い光は赤い星、青い光は青い星だけをともします';
+  if (purple) INTRO[purple] = '紫の星は、赤と青の両方の光でともります';
 }
 
 /** 光 1 本ぶんの線分を、ランプからの折れ線の点にまとめる（盤の座標、マスの中心 = +0.5） */
@@ -94,11 +102,19 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
 
   // ランプごとの色（ふたごランプの 2 本は同じ色）。光 k → 色の番号
   const lampCells: number[] = [];
-  const hueOf: number[] = board.sources.map((s) => {
+  const hueOf: number[] = board.sources.map((s, k) => {
     const cell = s.r * W + s.c;
     if (!lampCells.includes(cell)) lampCells.push(cell);
-    return lampCells.indexOf(cell) % HUES;
+    const col = board.srcColor[k]!;
+    return col !== 'w' ? COLOR_HUE[col]! : lampCells.indexOf(cell) % HUES;
   });
+  const lampHue = (cell: number): number => hueOf[board.sources.findIndex((s) => s.r * W + s.c === cell)]!;
+  /** 色の付いた星（赤・青・紫）は、ついていなくても色が見える */
+  const starHue = (cell: number): number | undefined => {
+    const col = board.starColor.get(cell);
+    return col ? COLOR_HUE[col] : undefined;
+  };
+  const starName = (cell: number): string => `${COLOR_NAME[board.starColor.get(cell) ?? ''] ?? ''}星`;
   const emitters = new Map<number, string>();
   board.sources.forEach((s) => {
     const cell = s.r * W + s.c;
@@ -114,14 +130,16 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       const i = r * W + c;
       const tappable = board.mirrors.includes(i) || (hand > 0 && ch === '.');
       const lamp = lampCells.indexOf(i);
-      const hueCls = lamp >= 0 ? ` lampcell h${lamp % HUES}` : '';
+      const sh = ch === '*' ? starHue(i) : undefined;
+      const hueCls = lamp >= 0 ? ` lampcell h${lampHue(i)}` : sh !== undefined ? ` tinted h${sh}` : '';
+      const lampCol = lamp >= 0 ? (COLOR_NAME[board.srcColor[board.sources.findIndex((s) => s.r * W + s.c === i)]!] ?? '').replace('い', '') : '';
       const label =
         lamp >= 0
-          ? ` role="img" aria-label="ランプ（${board.sources.filter((s) => s.r * W + s.c === i).map((s) => DIRNAME[s.dir]).join('と')}向き）"`
+          ? ` role="img" aria-label="${lampCol ? `${lampCol}の` : ''}ランプ（${board.sources.filter((s) => s.r * W + s.c === i).map((s) => DIRNAME[s.dir]).join('と')}向き）"`
           : tappable
             ? ` role="button" tabindex="0" aria-label="${ch === '.' ? '空きマス' : '鏡'}"`
             : ch === '*'
-              ? ' role="img" aria-label="星"'
+              ? ` role="img" aria-label="${starName(i)}${board.starColor.get(i) === 'p' ? '（赤と青の光が要る）' : ''}"`
               : ch === 'a' || ch === 'b'
                 ? ` role="img" aria-label="動かない鏡（${ch === 'a' ? '右上がり' : '右下がり'}）"`
                 : ch === '#'
@@ -252,10 +270,13 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
       const on = t.lit.has(i);
       const el = cellEls[i]!;
       const was = el.classList.contains('on');
+      const sh = starHue(i);
       el.classList.toggle('on', on);
-      for (let h = 0; h < HUES; h++) el.classList.toggle(`h${h}`, on && hueAt.get(i) === h);
-      el.setAttribute('aria-label', on ? '星（ついた）' : '星');
-      if (on !== was) el.querySelector<HTMLImageElement>('img')!.src = on ? GEM_ON : GEM_OFF;
+      el.classList.toggle('half', t.half.has(i));
+      // 色なしの星は届いた光の色で、色の付いた星はいつも自分の色で光る
+      if (sh === undefined) for (let h = 0; h < ALL_HUES; h++) el.classList.toggle(`h${h}`, on && hueAt.get(i) === h);
+      el.setAttribute('aria-label', `${starName(i)}${on ? '（ついた）' : t.half.has(i) ? '（片方の光だけ届いた）' : ''}`);
+      if (on !== was || sh !== undefined) el.querySelector<HTMLImageElement>('img')!.src = on || sh !== undefined ? GEM_ON : GEM_OFF;
       if (on && !was && play) {
         el.classList.remove('pop');
         void el.offsetWidth;
