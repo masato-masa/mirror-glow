@@ -30,7 +30,7 @@ const INTRO: Record<string, string> = {};
   const twin = firstWith((rows) => /[HI]/.test(rows.join('')));
   if (fixed) INTRO[fixed] = 'くすんだ鏡（鋲付き）は動かせません';
   if (two) INTRO[two] = 'ランプが二つ。両方の星を同時にともそう';
-  if (twin) INTRO[twin] = 'このランプは光を 2 本出します';
+  if (twin) INTRO[twin] = 'ふたごランプは 1 つで光を 2 本、反対向きに出します';
   const colored = ALL_LEVELS.find((l) => /[rb]/.test((l.paint ?? []).join('')))?.id;
   const purple = ALL_LEVELS.find((l) => /p/.test((l.paint ?? []).join('')))?.id;
   if (colored) INTRO[colored] = '赤い光は赤い星、青い光は青い星だけをともします';

@@ -73,7 +73,8 @@ export class Progress {
   isUnlocked(id: string): boolean {
     const i = ALL_LEVELS.findIndex((l) => l.id === id);
     if (i < 0) return false;
-    return i === 0 || this.isCleared(ALL_LEVELS[i - 1]!.id);
+    // 一度クリアした面は、あとから前に面が増えても開いたまま
+    return i === 0 || this.isCleared(id) || this.isCleared(ALL_LEVELS[i - 1]!.id);
   }
   record(id: string, stars: 1 | 2 | 3, taps: number): void {
     this.load();
