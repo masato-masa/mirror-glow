@@ -28,6 +28,7 @@ function cleanWorktree() {
 }
 
 console.log('ビルドします...');
+runNpm(['test']); // 全面の par・最少解・解の再生を確かめてから公開する
 runNpm(['run', 'build']);
 
 console.log(`${BRANCH} ブランチを用意します...`);

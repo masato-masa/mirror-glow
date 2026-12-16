@@ -62,15 +62,15 @@
   bottom: 8%;
   height: 13%;
   border-radius: 50%;
-  background: rgb(0 0 0 / 0.42);
-  filter: blur(2px);
+  /* ぼかしフィルタの代わりにぼけた楕円を描く（見た目は同じで、描き直しが軽い） */
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.25) 60%, transparent);
   pointer-events: none;
 }
 .cell:has(> .wall)::before {
   left: 8%;
   right: 8%;
   height: 16%;
-  background: rgb(0 0 0 / 0.5);
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.58), rgb(0 0 0 / 0.3) 60%, transparent);
 }
 .cell.tap {
   cursor: pointer;
@@ -104,16 +104,36 @@
 .lamp {
   filter: drop-shadow(0 0 8px #ffd45a);
 }
-.crystal {
-  filter: drop-shadow(0 0 6px #8fd8ff);
-}
 .mirror {
-  /* タップで「回る」: 縦の軸を中心に半回転（途中で薄くなり、少し行きすぎて戻る）。終点は左右反転と同じ絵 */
-  transition: transform 380ms cubic-bezier(0.34, 1.5, 0.5, 1);
-  transform: perspective(320px) rotateY(0deg);
+  /* 鏡のむきは左右反転で描く（／ = そのまま、＼ = 反転）。止まっている絵は class だけで決まり、
+     回る動きはタップしたときだけの一回きりのアニメーション（.turn）。
+     3D 回転 + transition だと、端末によって ＼ の鏡が ／ の絵のまま残ることがあった。 */
+  transform: scaleX(1);
 }
 .cell.back > .mirror {
-  transform: perspective(320px) rotateY(180deg);
+  transform: scaleX(-1);
+}
+.cell.slash.turn > .mirror {
+  animation: turn-slash 380ms cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+.cell.back.turn > .mirror {
+  animation: turn-back 380ms cubic-bezier(0.34, 1.5, 0.5, 1);
+}
+@keyframes turn-slash {
+  from {
+    transform: scaleX(-1);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes turn-back {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(-1);
+  }
 }
 .cell.tap:active > .mirror {
   filter: brightness(1.15);
@@ -140,7 +160,7 @@
 }
 
 /* 最初の面だけ、押せる鏡を最初の 1 タップまでゆっくり脈打たせる（説明文なしで「押す」と分かる） */
-.board.first .cell.tap::after {
+.board.first .cell.tap.lead::after {
   content: '';
   position: absolute;
   inset: 2px;
@@ -150,44 +170,6 @@
   pointer-events: none;
 }
 
-/* 光。太い下の線がにじみ、細い上の線が芯。 */
-.beams {
-  position: absolute;
-  inset: 6px;
-  width: calc(100% - 12px);
-  height: calc(100% - 12px);
-  pointer-events: none;
-  overflow: hidden;
-  z-index: 1;
-}
-.beams line {
-  vector-effect: non-scaling-stroke;
-  stroke-linecap: round;
-  fill: none;
-}
-.beams .glow line {
-  stroke: var(--beam);
-  stroke-width: 14;
-  opacity: 0.55;
-  filter: blur(3px);
-}
-.beams .core line {
-  stroke: var(--beam-core);
-  stroke-width: 5;
-}
-
-.beams .preview line {
-  stroke: #7fe0ff;
-  stroke-width: 4;
-  stroke-dasharray: 7 7;
-  opacity: 0.9;
-  animation: previewblink 600ms ease-in-out infinite alternate;
-}
-@keyframes previewblink {
-  to {
-    opacity: 0.25;
-  }
-}
 .cell.hint::after {
   content: '';
   position: absolute;
@@ -215,11 +197,14 @@
 }
 
 .toast {
+  /* 盤の下の余白に出す（盤の一番下の列のランプや鏡を隠さない） */
   position: absolute;
   left: 50%;
-  bottom: 12px;
+  top: calc(100% + 8px);
   transform: translateX(-50%);
-  max-width: 90%;
+  z-index: 4;
+  width: max-content;
+  max-width: 94%;
   padding: 8px 14px;
   border-radius: 999px;
   background: rgb(0 0 0 / 0.7);
@@ -249,6 +234,8 @@
 .stars .star {
   position: static;
   display: inline-block;
+  width: 52px;
+  height: 52px;
   clip-path: none;
   background: none;
   color: var(--star-off);
@@ -257,6 +244,20 @@
 }
 .stars .star.on {
   color: var(--star);
+}
+/* 盤と同じ星の絵で ★ を見せる */
+.stars .star img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.stars .star:not(.on) img {
+  opacity: 0.45;
+  filter: saturate(0.4);
+}
+.stars .star.on img {
+  filter: drop-shadow(0 0 10px rgb(255 212 90 / 0.75));
 }
 @keyframes starin {
   from {
@@ -273,6 +274,15 @@
   gap: 8px;
 }
 
+/* 背の低い画面: 案内は盤のすぐ下に小さく（下のボタンにかぶる時間を短く見せる） */
+@media (max-height: 640px) {
+  .toast {
+    top: calc(100% + 4px);
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+}
+
 /* 幅 340px 以下（320 幅）: 余白を詰めて、マスを 44px 以上に保つ */
 @media (max-width: 340px) {
   .board {
@@ -284,4 +294,471 @@
     width: calc(100% - 8px);
     height: calc(100% - 8px);
   }
+}
+
+/* =====================================================================
+ * Game Studios ブラッシュアップ（2026-12-13）。規則・面・手数は変えず、見た目と手ざわりだけ。
+ * 決めたことは docs/gamestudio/brushup.md。元に戻すときはこのブロックごと消してよい
+ * （ただし game.ts の光の描き方もこのブロック前提）。
+ * ===================================================================== */
+
+/* ---- 夜の部屋: プレイ画面全体を盤と同じ夜の色にする ---- */
+.game-screen {
+  color: var(--moon);
+}
+.game-screen .title {
+  color: var(--moon);
+  letter-spacing: 0.04em;
+}
+.game-screen .icon-btn,
+.game-screen .stat,
+.game-screen .tool {
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  color: var(--moon);
+  backdrop-filter: blur(6px);
+}
+.game-screen .tool {
+  color: var(--beam);
+}
+.game-screen .stat-label {
+  color: var(--moon-soft);
+}
+.game-screen .stat-num {
+  color: var(--moon);
+}
+/* 最短を超えたら、タップ数を少しだけ暖色に（★3 を逃したと分かる。責めない程度） */
+.tap-stat.over .stat-num {
+  color: #ffb08a;
+}
+
+/* 星の進み具合: 数字ではなく、ともった星の粒で見せる */
+.pips {
+  display: inline-flex;
+  gap: 4px;
+}
+.pips i {
+  width: 11px;
+  height: 11px;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  background: rgb(255 255 255 / 0.22);
+  transition: background-color 0.2s var(--ease), transform 0.25s var(--ease);
+}
+.pips i.on {
+  background: var(--star);
+  transform: scale(1.2);
+}
+
+/* ツール行: 丸の下に小さな名前 */
+.footer {
+  gap: 20px;
+}
+.tool-col {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.tool-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--moon-soft);
+}
+.tool-col:has(.tool:disabled) .tool-label {
+  opacity: 0.4;
+}
+
+/* ---- 盤 ---- */
+.board {
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgb(120 130 230 / 0.18), transparent 60%),
+    var(--night);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.07),
+    0 24px 60px rgb(0 0 0 / 0.45),
+    inset 0 1px 0 rgb(255 255 255 / 0.06);
+  transition: box-shadow 0.5s var(--ease);
+}
+/* 何も無いマスにも、置き場所の目印として小さな点（光の通り道を数えやすい） */
+.cell[data-k='.']:not(.tap) {
+  background: radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.13) 0 2.2px, transparent 2.6px);
+}
+/* 押せる鏡のマス: 青い床に、いまの鏡のむきを細い溝で描く（／ か ＼ か一目で分かる） */
+.cell.tap {
+  background-color: #2b3270;
+  box-shadow:
+    inset 0 0 0 1px rgb(143 216 255 / 0.18),
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset 0 -2px 0 rgb(0 0 0 / 0.3);
+}
+.cell.tap.slash,
+.cell[data-k='a'] {
+  background-image: linear-gradient(to bottom right, transparent calc(50% - 1.6px), rgb(143 216 255 / 0.55) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1.6px));
+}
+.cell.tap.back,
+.cell[data-k='b'] {
+  background-image: linear-gradient(to bottom left, transparent calc(50% - 1.6px), rgb(143 216 255 / 0.55) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1.6px));
+}
+.cell[data-k='a'],
+.cell[data-k='b'] {
+  background-color: var(--night-cell);
+  filter: saturate(0.7);
+}
+@media (hover: hover) {
+  .cell.tap:hover {
+    background-color: #343d86;
+  }
+}
+
+/* タップしたところに光の輪 */
+.ripple {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: 2px solid var(--glass);
+  pointer-events: none;
+  z-index: 3;
+  animation: ripple 520ms var(--ease) forwards;
+}
+@keyframes ripple {
+  from {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+/* ---- ランプ: 光を出す向きに小さな矢じり。ランプごとに光の色を変える ---- */
+.emit {
+  position: absolute;
+  z-index: 3;
+  width: 22%;
+  height: 22%;
+  left: 39%;
+  top: 39%;
+  background: var(--hue);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  filter: drop-shadow(0 0 4px var(--hue));
+  pointer-events: none;
+  --hue: var(--beam);
+  animation: emitpulse 1.6s ease-in-out infinite;
+}
+.emit.d0 {
+  transform: translateY(-205%) rotate(0deg);
+}
+.emit.d1 {
+  transform: translateX(205%) rotate(90deg);
+}
+.emit.d2 {
+  transform: translateY(205%) rotate(180deg);
+}
+.emit.d3 {
+  transform: translateX(-205%) rotate(270deg);
+}
+@keyframes emitpulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* 光の色（ランプごと）。0 = 金、1 = 水色、2 = 桃、3 = 若葉 */
+.h0 {
+  --hue: #ffd45a;
+  --hue-core: #fff6cf;
+}
+.h1 {
+  --hue: #6fe3ff;
+  --hue-core: #e6fbff;
+}
+.h2 {
+  --hue: #ff8fc8;
+  --hue-core: #ffe8f4;
+}
+.h3 {
+  --hue: #8ff0a4;
+  --hue-core: #eaffef;
+}
+.lampcell .emit {
+  --hue: inherit;
+  background: var(--hue);
+}
+.lampcell > .lamp {
+  filter: drop-shadow(0 0 10px var(--hue));
+}
+.lampcell.h1 > .lamp {
+  filter: hue-rotate(150deg) saturate(1.2) drop-shadow(0 0 10px var(--hue));
+}
+.lampcell.h2 > .lamp {
+  filter: hue-rotate(290deg) saturate(1.1) drop-shadow(0 0 10px var(--hue));
+}
+.lampcell.h3 > .lamp {
+  filter: hue-rotate(80deg) drop-shadow(0 0 10px var(--hue));
+}
+/* ほしは、届いた光の色でかがやく（星の絵もその光の色に染める。ランプと同じ色の回し方） */
+.cell.on > .gem {
+  filter: drop-shadow(0 0 8px var(--hue, #ffd45a)) drop-shadow(0 0 2px #fff);
+}
+.cell.on.h1 > .gem {
+  filter: hue-rotate(150deg) saturate(1.2) drop-shadow(0 0 8px var(--hue)) drop-shadow(0 0 2px #fff);
+}
+.cell.on.h2 > .gem {
+  filter: hue-rotate(290deg) saturate(1.1) drop-shadow(0 0 8px var(--hue)) drop-shadow(0 0 2px #fff);
+}
+.cell.on.h3 > .gem {
+  filter: hue-rotate(80deg) drop-shadow(0 0 8px var(--hue)) drop-shadow(0 0 2px #fff);
+}
+/* 色の付いた光と星（2026-12-14）: 4 = 赤、5 = 青、6 = 紫。ランプと星の絵は、今の絵の色を回して使う */
+.h4 {
+  --hue: #ff6b6b;
+  --hue-core: #ffe2e2;
+  --tint: hue-rotate(-48deg) saturate(1.7);
+}
+.h5 {
+  --hue: #5f97ff;
+  --hue-core: #e2ecff;
+  --tint: hue-rotate(178deg) saturate(1.5);
+}
+.h6 {
+  --hue: #c38bff;
+  --hue-core: #f3e7ff;
+  --tint: hue-rotate(228deg) saturate(1.3);
+}
+.lampcell.h4 > .lamp,
+.lampcell.h5 > .lamp {
+  filter: var(--tint) drop-shadow(0 0 10px var(--hue));
+}
+/* 色の付いた星は、ついていないときも色が分かるように暗く染めておく */
+.cell.tinted > .gem {
+  filter: var(--tint) brightness(0.5) saturate(0.7);
+  opacity: 0.85;
+}
+/* 紫の星に片方の光だけ届いた: 少しだけ明るく、ゆっくり脈打つ */
+.cell.tinted.half > .gem {
+  filter: var(--tint) brightness(0.8) drop-shadow(0 0 5px var(--hue));
+  opacity: 1;
+  animation: halfpulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes halfpulse {
+  to {
+    filter: var(--tint) brightness(0.65) drop-shadow(0 0 2px var(--hue));
+  }
+}
+.cell.tinted.on > .gem {
+  filter: var(--tint) drop-shadow(0 0 8px var(--hue)) drop-shadow(0 0 2px #fff);
+  opacity: 1;
+}
+/* 赤と青の光は、粒の形も変える（色が分かりにくい人にも見分けがつく） */
+.beam.h5 .flow {
+  stroke-dasharray: 0.22 0.28;
+}
+.cell.on::before {
+  background: radial-gradient(closest-side, var(--hue, #ffd45a), transparent);
+  filter: blur(4px);
+  opacity: 0.55;
+}
+
+/* ---- 光: にじみ・芯・流れの 3 層。盤の座標（1 マス = 1）で描く ---- */
+.beams {
+  position: absolute;
+  inset: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  pointer-events: none;
+  overflow: visible;
+  z-index: 1;
+}
+.beams polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.beam .glow {
+  /* ぼかしは SVG の filter（盤の座標でぼかす。game.ts の #beamGlow） */
+  stroke: var(--hue);
+  stroke-width: 0.26;
+  opacity: 0.6;
+}
+.beam .core {
+  /* 芯も光の色。2 本の光が同じ所を通っても、どちらの光か読める */
+  stroke: var(--hue);
+  stroke-width: 0.08;
+}
+.beam.h0 .core {
+  stroke: var(--hue-core);
+}
+/* 光の粒がランプから先へ流れる（向きが分かる） */
+.beam .flow {
+  stroke: #fff;
+  stroke-width: 0.06;
+  stroke-dasharray: 0.08 0.42;
+  opacity: 0.9;
+  animation: flow 0.9s linear infinite;
+}
+/* 2 本目の光は粒の形も変える（色が分かりにくい人にも見分けがつく） */
+.beam.h1 .flow {
+  stroke-dasharray: 0.22 0.28;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -0.5;
+  }
+}
+/* 引き直すときは、光が伸びきってから粒と火花を出す */
+.beam.draw .flow {
+  animation:
+    flow 0.9s linear infinite,
+    beamin 0.12s 0.28s both;
+}
+.beam.draw .spark {
+  animation:
+    beamin 0.12s 0.28s both,
+    spark 0.7s 0.4s ease-in-out infinite alternate;
+}
+@keyframes beamin {
+  from {
+    opacity: 0;
+  }
+}
+/* 向きが変わった光は、ランプから一気に引き直す */
+.beam.draw .glow,
+.beam.draw .core {
+  stroke-dasharray: var(--len) var(--len);
+  animation: draw 320ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: var(--len);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.beam .spark {
+  fill: var(--hue-core);
+  filter: drop-shadow(0 0 3px var(--hue));
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spark 0.7s ease-in-out infinite alternate;
+}
+@keyframes spark {
+  to {
+    transform: scale(0.45);
+    opacity: 0.6;
+  }
+}
+
+/* ヒント: 押したあとの光の道を点線で */
+.beams .preview polyline {
+  stroke: var(--hue, #bfeaff);
+  stroke-width: 0.07;
+  stroke-dasharray: 0.12 0.12;
+  opacity: 0.9;
+  animation: previewblink 600ms ease-in-out infinite alternate;
+}
+/* ヒントの点線を見せている間は、今の光を薄くする */
+.board.previewing .beam {
+  opacity: 0.3;
+  transition: opacity 0.2s;
+}
+@keyframes previewblink {
+  to {
+    opacity: 0.25;
+  }
+}
+
+/* ---- クリア: 光が強まり、盤がふわっと明るくなってからカードを出す ---- */
+.board.win {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.12),
+    0 0 60px rgb(255 212 90 / 0.35),
+    0 24px 60px rgb(0 0 0 / 0.45);
+}
+.board.win .beam .glow {
+  animation: winglow 0.9s ease-in-out both;
+}
+@keyframes winglow {
+  50% {
+    opacity: 0.9;
+    stroke-width: 0.45;
+  }
+}
+.board.win .cell.on > .gem {
+  animation: winhop 0.6s var(--ease) both;
+  animation-delay: 0.15s;
+}
+@keyframes winhop {
+  40% {
+    transform: translateY(-10%) scale(1.15);
+  }
+}
+
+/* クリアのカードは夜空のカード */
+.game-screen .message-card {
+  background: linear-gradient(180deg, #2c3270, #1d2146);
+  color: var(--moon);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 30px 80px rgb(0 0 0 / 0.5);
+}
+.game-screen .message-title {
+  color: var(--beam-core);
+  text-shadow: 0 0 18px rgb(255 212 90 / 0.6);
+}
+.game-screen .message-moves {
+  color: var(--moon-soft);
+}
+.game-screen .stars .star {
+  color: rgb(255 255 255 / 0.18);
+}
+.game-screen .stars .star.on {
+  color: var(--star);
+  text-shadow: 0 0 14px rgb(255 212 90 / 0.7);
+}
+.game-screen .sheet-btn.quiet {
+  background: rgb(255 255 255 / 0.08);
+  color: var(--moon);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .beam .flow,
+  .cell.tinted.half > .gem,
+  .emit,
+  .beam .spark,
+  .beams .preview polyline {
+    animation: none;
+  }
+  .beam.draw .glow,
+  .beam.draw .core {
+    animation: none;
+    stroke-dasharray: none;
+  }
+  .beam.draw .flow,
+  .beam.draw .spark,
+  .board.win .beam .glow,
+  .board.win .cell.on > .gem,
+  .cell.pop > .gem,
+  .cell.turn > .mirror,
+  .ripple,
+  .stars .star,
+  .board.first .cell.tap.lead::after,
+  .cell.hint::after {
+    animation: none;
+  }
+}
+
+/* キーボードで選んだマスの枠 */
+.cell.tap:focus-visible {
+  outline: 2px solid var(--glass);
+  outline-offset: 1px;
+}
+
+/* クリアカードの後ろ：夜空に合わせて暗く透かす（明るい白幕だと夜の盤が白くかすむ） */
+.overlay {
+  background: rgb(10 12 36 / 0.55);
+}
+.game-screen .message-card .next-btn {
+  background: linear-gradient(180deg, #ffe08a, #f3b94a);
+  color: #4a3410;
+  box-shadow: 0 8px 24px rgb(255 200 80 / 0.3);
 }

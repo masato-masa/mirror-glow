@@ -6,6 +6,9 @@
 //  3. ほしに光が当たると、ほしがつく。光はほしで止まる（通りぬけない）。ほしを全部つけたらクリア。
 //    ほしの数 = 光の本数（ランプの数。ふたごランプは 2 本）。ほしを全部つけたらクリア。
 // ほかの部品: ふたごランプ（H=左右 2 本 / I=上下 2 本。1 つのランプから 2 本の光）、固定の鏡（タップできない）。
+// 色（2026-12-14 持ち主の案）: 赤いランプの光は赤い星だけ、青いランプの光は青い星だけをともす。
+//   紫の星は、赤と青の両方の光が届いてはじめてともる（光 2 本ぶん）。色の違う星に当たった光もそこで止まる。
+//   色は面の paint（rows と同じ形の文字列。r 赤 / b 青 / p 紫、ほかは .）でランプと星に付ける。色なしは今まで通り。
 
 export const W = 6;
 export const H = 7;
@@ -22,6 +25,9 @@ export const DC = [0, 1, 0, -1] as const;
  */
 export type Kind = '.' | '#' | '*' | 'H' | 'I' | '/' | '\\' | 'a' | 'b' | '^' | '>' | 'v' | '<';
 
+/** 色。w = 色なし（どの光でも・どの星にも）、r 赤、b 青、p 紫（星だけ。赤と青の両方が要る） */
+export type Color = 'w' | 'r' | 'b' | 'p';
+
 export interface Board {
   /** 行ごとの文字列（長さ W、H 行） */
   rows: string[];
@@ -30,16 +36,30 @@ export interface Board {
   /** 光の出どころ（ふたごランプは 2 つ） */
   sources: { r: number; c: number; dir: Dir }[];
   stars: number[];
+  /** 光ごとの色（sources と同じ順） */
+  srcColor: Color[];
+  /** 星ごとの色（セル番号 → 色）。無ければ w */
+  starColor: Map<number, Color>;
 }
 
-export const parseRows = (rows: string[]): Board => {
+/** その星をともすのに要る光の本数（紫は 2 本、ほかは 1 本） */
+export const starNeed = (b: Board, cell: number): number => ((b.starColor.get(cell) ?? 'w') === 'p' ? 2 : 1);
+
+export const parseRows = (rows: string[], paint?: string[]): Board => {
   const mirrors: number[] = [];
   const stars: number[] = [];
   const sources: Board['sources'] = [];
+  const srcColor: Color[] = [];
+  const starColor = new Map<number, Color>();
+  const colorAt = (r: number, c: number): Color => {
+    const p = paint?.[r]?.[c];
+    return p === 'r' || p === 'b' || p === 'p' ? p : 'w';
+  };
   rows.forEach((row, r) => {
     for (let c = 0; c < row.length; c++) {
       const ch = row[c]!;
       const i = r * W + c;
+      const n0 = sources.length;
       if (ch === '/' || ch === '\\') mirrors.push(i);
       else if (ch === '*') stars.push(i);
       else if (ch === '^') sources.push({ r, c, dir: 0 });
@@ -48,10 +68,12 @@ export const parseRows = (rows: string[]): Board => {
       else if (ch === '<') sources.push({ r, c, dir: 3 });
       else if (ch === 'H') sources.push({ r, c, dir: 1 }, { r, c, dir: 3 });
       else if (ch === 'I') sources.push({ r, c, dir: 0 }, { r, c, dir: 2 });
+      for (let k = n0; k < sources.length; k++) srcColor.push(colorAt(r, c));
+      if (ch === '*' && colorAt(r, c) !== 'w') starColor.set(i, colorAt(r, c));
     }
   });
   if (!sources.length) throw new Error('ランプが無い');
-  return { rows, mirrors, sources, stars };
+  return { rows, mirrors, sources, stars, srcColor, starColor };
 };
 
 /** 鏡で曲がった向き。'/' : 上→右 右→上 下→左 左→下。'\' : 上→左 左→上 下→右 右→下 */
@@ -62,12 +84,16 @@ export interface Segment {
   c0: number;
   r1: number;
   c1: number;
+  /** どの光か（b.sources の番号）。見た目の色分けにだけ使う */
+  k: number;
 }
 
 export interface Trace {
   segments: Segment[];
-  /** 光が届いたほしのセル番号 */
+  /** ともったほしのセル番号（色が合い、紫なら赤と青の両方が届いた） */
   lit: Set<number>;
+  /** 紫のほしで、片方の色だけ届いているもの（半分ともる） */
+  half: Set<number>;
   /** 光 1 本ごと（b.sources と同じ順）: 当たったほしのセル（なければ -1）と、通ったマス */
   beams: { hit: number; cells: Set<number> }[];
   /** セルごとに、光が通った回数（鏡の共有の判定用） */
@@ -80,6 +106,7 @@ export function trace(b: Board, mask: number): Trace {
   b.mirrors.forEach((cell, k) => flipped.set(cell, ((mask >> k) & 1) === 1));
   const segments: Segment[] = [];
   const lit = new Set<number>();
+  const hits = new Map<number, Set<Color>>();
   const passes = new Map<number, number>();
   const seen = new Set<number>();
   const beams: Trace['beams'] = b.sources.map(() => ({ hit: -1, cells: new Set<number>() }));
@@ -93,20 +120,22 @@ export function trace(b: Board, mask: number): Trace {
       const nr = r + DR[d];
       const nc = c + DC[d];
       if (nr < 0 || nr >= H || nc < 0 || nc >= W) {
-        segments.push({ r0: r, c0: c, r1: nr, c1: nc });
+        segments.push({ r0: r, c0: c, r1: nr, c1: nc, k: beam.k });
         break;
       }
       const key = (nr * W + nc) * 4 + d;
       const ch = b.rows[nr]![nc]!;
       if (ch === '#') {
-        segments.push({ r0: r, c0: c, r1: r + DR[d] * 0.5, c1: c + DC[d] * 0.5 });
+        segments.push({ r0: r, c0: c, r1: r + DR[d] * 0.5, c1: c + DC[d] * 0.5, k: beam.k });
         break;
       }
-      segments.push({ r0: r, c0: c, r1: nr, c1: nc });
+      segments.push({ r0: r, c0: c, r1: nr, c1: nc, k: beam.k });
       const cell = nr * W + nc;
       if (ch === '*') {
         beams[beam.k]!.hit = cell;
-        lit.add(cell); // ほしに光が当たるとともり、光はそこで止まる（通りぬけない）
+        // ほしに光が当たると光はそこで止まる（通りぬけない）。ともるかどうかは色で決まる（下）
+        if (!hits.has(cell)) hits.set(cell, new Set());
+        hits.get(cell)!.add(b.srcColor[beam.k] ?? 'w');
         break;
       }
       if (ch === '^' || ch === '>' || ch === 'v' || ch === '<' || ch === 'H' || ch === 'I') break;
@@ -124,7 +153,16 @@ export function trace(b: Board, mask: number): Trace {
       }
     }
   }
-  return { segments, lit, passes, beams };
+  const half = new Set<number>();
+  for (const [cell, got] of hits) {
+    const want = b.starColor.get(cell) ?? 'w';
+    if (want === 'w') lit.add(cell);
+    else if (want === 'p') {
+      if (got.has('r') && got.has('b')) lit.add(cell);
+      else if (got.has('r') || got.has('b')) half.add(cell);
+    } else if (got.has(want)) lit.add(cell);
+  }
+  return { segments, lit, half, passes, beams };
 }
 
 export const isClear = (b: Board, mask: number): boolean => trace(b, mask).lit.size === b.stars.length;

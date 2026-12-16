@@ -27,11 +27,24 @@ function audio(): AudioContext | null {
       master.gain.value = 0.85;
       master.connect(comp).connect(ctx.destination);
     }
-    if (ctx.state === 'suspended') void ctx.resume();
+    // iOS は 'interrupted' にもなる。動いていなければ起こす
+    if (ctx.state !== 'running') void ctx.resume();
     return ctx;
   } catch {
     return null;
   }
+}
+
+// iOS Safari は指を離した（touchend / click）ときの操作でないと音を解禁しないことがある。最初の 1 回だけ起こしておく
+if (typeof document !== 'undefined') {
+  const unlock = (): void => {
+    if (audio()) {
+      document.removeEventListener('touchend', unlock, true);
+      document.removeEventListener('click', unlock, true);
+    }
+  };
+  document.addEventListener('touchend', unlock, true);
+  document.addEventListener('click', unlock, true);
 }
 
 const last: Record<string, number> = {};
@@ -79,8 +92,11 @@ export const sfx = {
   /** 鏡をひっくり返した（カチッ） */
   flip(): void {
     if (!gate('flip', 45)) return; // 連打でも音が重ならない
-    tone(900, 0.05, 'square', 0.05, 0, 600, 2600);
-    tone(1500, 0.03, 'sine', 0.04, 0.01);
+    // 毎回ほんの少し音の高さを揺らす（同じ音の連打で耳が疲れない）
+    const j = 1 + (Math.random() - 0.5) * 0.08;
+    tone(900 * j, 0.05, 'square', 0.05, 0, 600 * j, 2600);
+    tone(1500 * j, 0.03, 'sine', 0.04, 0.01);
+    tone(2400 * j, 0.09, 'sine', 0.012, 0.03); // ガラスの余韻
     buzz(6);
   },
   /** ほしがついた。n = このタップで何個目か（0 から）。つくたびに音が上がる */
@@ -93,11 +109,21 @@ export const sfx = {
   },
   /** ほしが消えた（つけていたほしが外れた） */
   lose(): void {
-    if (gate('lose', 80)) tone(300, 0.12, 'triangle', 0.07, 0.02, 200, 900);
+    if (!gate('lose', 80)) return;
+    tone(300, 0.12, 'triangle', 0.07, 0.02, 200, 900);
+    tone(600, 0.1, 'sine', 0.025, 0.02, 400); // スマホのスピーカーでも聞こえる倍音
   },
   /** 鏡でないマスをタップ */
   nope(): void {
-    if (gate('nope', 120)) tone(170, 0.09, 'triangle', 0.09, 0, 130, 700);
+    if (!gate('nope', 120)) return;
+    tone(170, 0.09, 'triangle', 0.09, 0, 130, 700);
+    tone(340, 0.07, 'sine', 0.03, 0, 260); // スマホのスピーカーでも聞こえる倍音
+  },
+  /** ヒントを出した（小さく 2 音） */
+  hint(): void {
+    if (!gate('hint', 120)) return;
+    tone(1046.5, 0.12, 'sine', 0.035, 0);
+    tone(1318.5, 0.16, 'sine', 0.03, 0.07);
   },
   undo(): void {
     if (gate('undo', 60)) tone(420, 0.08, 'sine', 0.07, 0, 300);

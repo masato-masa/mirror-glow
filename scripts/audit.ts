@@ -1,23 +1,31 @@
 // 全面の再検証: 最初から解けていない・最少タップが par と一致・最少の解がちょうど 1 つ・ほしが全部つく解がある。
 //   npm test
-import { isClear, parseRows } from '../src/engine.ts';
+import { isClear, parseRows, starNeed, trace } from '../src/engine.ts';
 import data from '../src/levels.json' with { type: 'json' };
 import { solve } from '../src/solver.ts';
 import place from '../src/place-levels.json' with { type: 'json' };
 import { solvePlace } from './craft-place.ts';
 
-const ALL_LEVELS = data.flatMap((w) => w.levels);
+const ALL_LEVELS = data.flatMap((w) => w.levels) as { id: string; rows: string[]; par: number; paint?: string[] }[];
 let ng = 0;
 const t0 = Date.now();
 for (const l of ALL_LEVELS) {
-  const b = parseRows(l.rows);
+  const b = parseRows(l.rows, l.paint);
   const s = solve(b);
   const problems: string[] = [];
   if (isClear(b, 0)) problems.push('最初から解けている');
   if (s.par !== l.par) problems.push(`par 不一致（解いた結果 ${s.par}、面の値 ${l.par}）`);
   if (s.optimal !== 1) problems.push(`最少の解が ${s.optimal} 個`);
   if (s.best !== 0 && !isClear(b, s.best)) problems.push('解の再生が通らない');
-  if (b.stars.length !== b.sources.length) problems.push(`ほし ${b.stars.length} ≠ 光の本数 ${b.sources.length}`);
+  const need = b.stars.reduce((n, c) => n + starNeed(b, c), 0);
+  if (need !== b.sources.length) problems.push(`ほしに要る光 ${need} ≠ 光の本数 ${b.sources.length}`);
+  for (const col of ['r', 'b'] as const) {
+    const want = b.stars.filter((c) => b.starColor.get(c) === col || b.starColor.get(c) === 'p').length;
+    const have = b.srcColor.filter((c) => c === col).length;
+    if (want !== have) problems.push(`${col} の光 ${have} 本に、要る星 ${want}`);
+  }
+  // 2026-12-14 持ち主の指示: 最初から星がついている面はつくらない
+  if (trace(b, 0).lit.size > 0) problems.push('最初から星がついている');
   if (/Y/.test(l.rows.join(''))) problems.push('クリスタルが残っている');
   if (b.mirrors.length > 12) problems.push('鏡が多すぎる');
   if (problems.length) {

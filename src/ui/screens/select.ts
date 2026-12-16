@@ -10,7 +10,7 @@ export function renderSelect(root: HTMLElement, deps: Deps): () => void {
   const closeSheet = openStageSheet({
     items: ALL_LEVELS.map((l, i) => ({ id: l.id, no: i + 1, open: store.isUnlocked(l.id), cleared: store.isCleared(l.id) })),
     onPick: (id) => deps.go({ screen: 'play', levelId: id }),
-    onClose: () => deps.go({ screen: 'home' }),
+    onClose: () => deps.replace({ screen: 'home' }),
   });
   return () => {
     closeSheet();

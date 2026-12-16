@@ -4,12 +4,18 @@ import mirror from '../../assets/mirror.png';
 import { ALL_LEVELS, PLACE_LEVELS } from '../../levels.ts';
 import { iconGear } from '../icons.ts';
 import { openDevSheet, openSettingsSheet } from '../sheets.ts';
+import { preloadSprites } from '../sprites.ts';
 import type { Deps } from '../types.ts';
 
-/** ホームの絵。盤と同じ部品（ChatGPT 製）で、ランプ → 鏡 → ほし の光の道を見せる。 */
+/** ホームの絵。盤と同じ部品（ChatGPT 製）で、ランプ → 鏡で曲がる → ほし の光の道を見せる。 */
+const BEAM = '18,70 66,70 66,28';
 const art = (): string => `
 <div class="home-hero" aria-hidden="true">
-  <div class="hero-beam"></div>
+  <svg class="hero-beams" viewBox="0 0 100 100" preserveAspectRatio="none">
+    <polyline class="glow" points="${BEAM}" vector-effect="non-scaling-stroke"/>
+    <polyline class="core" points="${BEAM}" vector-effect="non-scaling-stroke"/>
+    <polyline class="flow" points="${BEAM}" vector-effect="non-scaling-stroke"/>
+  </svg>
   <img class="hero-lamp" src="${lamp}" alt="" />
   <img class="hero-mirror" src="${mirror}" alt="" />
   <img class="hero-gem" src="${gemOn}" alt="" />
@@ -38,14 +44,19 @@ export function renderHome(root: HTMLElement, deps: Deps): () => void {
       </div>`;
   };
   draw();
+  preloadSprites();
+  const sheets: (() => void)[] = [];
   const onClick = (ev: Event): void => {
     const t = ev.target as HTMLElement;
     if (t.closest('.resume-btn')) deps.go({ screen: 'play', levelId: store.firstUncleared() });
     else if (t.closest('.select-btn')) deps.go({ screen: 'select' });
     else if (t.closest('.try-btn')) deps.go({ screen: 'play', levelId: PLACE_LEVELS[0]!.id });
-    else if (t.closest('.settings-btn')) openSettingsSheet();
-    else if (t.closest('.dev-pill')) openDevSheet(store, draw);
+    else if (t.closest('.settings-btn')) sheets.push(openSettingsSheet());
+    else if (t.closest('.dev-pill')) sheets.push(openDevSheet(store, draw));
   };
   root.addEventListener('click', onClick);
-  return () => root.removeEventListener('click', onClick);
+  return () => {
+    root.removeEventListener('click', onClick);
+    sheets.forEach((close) => close());
+  };
 }
