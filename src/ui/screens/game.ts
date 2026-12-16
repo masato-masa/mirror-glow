@@ -247,7 +247,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         const cell = Math.floor(y) * W + Math.floor(x);
         if (!mirrorCells.has(cell)) continue;
         hitMirrors.add(cell);
-        glints += `<g class="glint" transform="translate(${x} ${y})"><circle r="0.2"/><path d="M-0.26 0H0.26M0 -0.26V0.26"/></g>`;
+        glints += `<g class="glint" transform="translate(${x} ${y})"><circle r="0.14"/><path d="M0 -0.24Q0.035 -0.035 0.24 0Q0.035 0.035 0 0.24Q-0.035 0.035 -0.24 0Q-0.035 -0.035 0 -0.24Z" transform="rotate(45)"/></g>`;
       }
       top += `<g class="${cls}"><g clip-path="url(#onMirror)"><polyline class="glow" points="${attr}" filter="url(#topGlow)"/><polyline class="core" points="${attr}"/><polyline class="flow" points="${attr}"/></g>${glints}</g>`;
     });

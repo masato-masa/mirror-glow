@@ -550,17 +550,15 @@
 .beams.top .glow {
   opacity: 0.45;
 }
-/* 照り返し: 光が鏡に当たって曲がる所に、小さく光る粒と十字のきらめき */
+/* 照り返し: 光が鏡に当たって曲がる所に、小さく光る粒と斜めのきらめき（光の筋と見分けがつくよう、縦横でなく斜め） */
 .glint circle {
   fill: var(--hue-core);
   opacity: 0.9;
   filter: drop-shadow(0 0 0.12px var(--hue)) blur(0.02px);
 }
 .glint path {
-  stroke: #fff;
-  stroke-width: 0.035;
-  stroke-linecap: round;
-  opacity: 0.85;
+  fill: #fff;
+  opacity: 0.9;
 }
 .glint {
   transform-box: fill-box;
