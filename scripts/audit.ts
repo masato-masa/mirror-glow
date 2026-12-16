@@ -40,6 +40,28 @@ for (const l of ALL_LEVELS) {
   }
 }
 // 鏡を置く型（試作）: 手持ちより少ない枚数では解けず、手持ち枚数ちょうどの置き方が 1 通りだけ
+// 2026-12-16: 似た盤が並ばない（部品の位置と種類の重なりが 4 割以下。鏡は向きを問わない）
+{
+  const partsOf = (rows: string[]): Set<string> => {
+    const s = new Set<string>();
+    rows.forEach((r, y) => [...r].forEach((ch, x) => {
+      if (ch !== '.') s.add(`${y},${x},${ch === '/' || ch === '\\' ? 'm' : ch}`);
+    }));
+    return s;
+  };
+  const ps = ALL_LEVELS.map((l) => partsOf(l.rows));
+  for (let i = 0; i < ps.length; i++) {
+    for (let j = 0; j < i; j++) {
+      let n = 0;
+      for (const x of ps[i]!) if (ps[j]!.has(x)) n++;
+      const o = n / (ps[i]!.size + ps[j]!.size - n);
+      if (o > 0.4) {
+        ng++;
+        console.log(`NG ${ALL_LEVELS[i]!.id}: ${ALL_LEVELS[j]!.id} と似ている（重なり ${Math.round(o * 100)}%）`);
+      }
+    }
+  }
+}
 for (const l of place) {
   const problems: string[] = [];
   if (parseRows(l.rows).stars.length === 0) problems.push('ほしが無い');

@@ -55,6 +55,21 @@ const featureOf = (k: string): string[] =>
   ({ '1': [], '2': ['two'], twin: ['twin'], '3': ['two', 'three'], twin2: ['twin', 'two'], rb: ['color'], p: ['color', 'purple'], rp: ['color', 'purple'], rbp: ['color', 'purple'], '4': ['twin', 'three'] })[k] ?? [];
 
 const used = new Set<string>();
+/** 選んだ盤の部品（位置と種類。鏡は向きを問わない）。似た盤が並ばないように比べる */
+const chosenParts: Set<string>[] = [];
+const partsOf = (rows: string[]): Set<string> => {
+  const s = new Set<string>();
+  rows.forEach((r, y) => [...r].forEach((ch, x) => {
+    if (ch !== '.') s.add(`${y},${x},${ch === '/' || ch === '\\' ? 'm' : ch}`);
+  }));
+  return s;
+};
+/** 部品の重なり（共通 ÷ 合わせた数）。0.4 を超える盤は「前の面と似ている」 */
+const overlap = (a: Set<string>, b: Set<string>): number => {
+  let n = 0;
+  for (const x of a) if (b.has(x)) n++;
+  return n / (a.size + b.size - n);
+};
 const out: { name: string; trick: string; levels: Record<string, unknown>[] }[] = [];
 const report: string[] = [];
 let i = 0;
@@ -73,8 +88,10 @@ for (const [wi, w] of WORLDS.entries()) {
     const cost = (c: Cand): number => Math.abs(Math.log(c.effort / t)) + 0.03 * c.m + (i < 3 ? 0.2 * c.m : 0);
     cands.sort((a, b) => cost(a) - cost(b));
     let chosen: Record<string, unknown> | null = null;
-    for (const c of cands.slice(0, 600)) {
+    for (const c of cands.slice(0, 4000)) {
       const b = parseRows(c.rows, c.paint);
+      const parts = partsOf(c.rows);
+      if (chosenParts.some((p) => overlap(p, parts) > 0.4)) continue;
       const e = effortOf(b);
       if (e.solutions !== 1) continue;
       const sol = e.sols[0]!;
@@ -112,6 +129,7 @@ for (const [wi, w] of WORLDS.entries()) {
       }
       if (ok) {
         used.add(c.rows.join('/'));
+        chosenParts.push(partsOf(c.rows));
         break;
       }
     }
