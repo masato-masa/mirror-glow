@@ -1,7 +1,8 @@
 import { ALL_LEVELS } from '../levels.ts';
 
-const KEY = 'mirrorglow:v1';
-const MIG_KEY = 'mirrorglow:mig';
+/** 2026-12-16: 49 面を全部作り直したので v2。前の記録（v1）と移し替えの印は消す */
+const KEY = 'mirrorglow:v2';
+const OLD_KEYS = ['mirrorglow:v1', 'mirrorglow:mig'];
 type Rec = { stars: 1 | 2 | 3; taps: number };
 
 /** 保存できない環境（プライベートモードなど）でも落ちないように、メモリへ逃がす。 */
@@ -36,17 +37,9 @@ export class Progress {
     this.load();
     this.migrate();
   }
-  /** 2026-12-14: 色の面（10-1〜10-6）を最後のワールドの前に入れ、最後のワールドは 11-1〜11-4 になった。前の 10-x の記録を移す */
+  /** 前の版の記録は面が違うので使わない */
   private migrate(): void {
-    if (kv.get(MIG_KEY) === '2') return;
-    const moved: Record<string, Rec> = {};
-    for (const [id, rec] of Object.entries(this.data)) {
-      const m = /^10-(\d+)$/.exec(id);
-      moved[m ? `11-${m[1]}` : id] = rec;
-    }
-    this.data = moved;
-    this.save();
-    kv.set(MIG_KEY, '2');
+    for (const k of OLD_KEYS) if (kv.get(k) !== null) kv.del(k);
   }
   /** 保存先から読み直す（別のタブで進めた記録を上書きしないように、書く前にも呼ぶ） */
   private load(): void {

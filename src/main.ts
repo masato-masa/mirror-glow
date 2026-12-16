@@ -3,6 +3,7 @@ import './styles/game.css';
 import './styles/menu.css';
 import { Router } from './ui/router.ts';
 import { Progress } from './ui/storage.ts';
+import { installTestKeys } from './ui/testkeys.ts';
 import { renderGame } from './ui/screens/game.ts';
 import { renderHome } from './ui/screens/home.ts';
 import { renderSelect } from './ui/screens/select.ts';
@@ -24,3 +25,4 @@ router.onChange((route) => {
   else cleanup = renderGame(app, route.levelId, deps);
 });
 router.start();
+installTestKeys();

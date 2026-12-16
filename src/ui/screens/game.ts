@@ -25,10 +25,8 @@ const firstWith = (test: (rows: string[]) => boolean): string | undefined => ALL
 const lampCount = (rows: string[]): number => rows.join('').replace(/[^\^>v<HI]/g, '').length;
 const INTRO: Record<string, string> = {};
 {
-  const fixed = firstWith((rows) => /[ab]/.test(rows.join('')));
   const two = firstWith((rows) => lampCount(rows) >= 2);
   const twin = firstWith((rows) => /[HI]/.test(rows.join('')));
-  if (fixed) INTRO[fixed] = 'くすんだ鏡（鋲付き）は動かせません';
   if (two) INTRO[two] = 'ランプが二つ。両方の星を同時にともそう';
   if (twin) INTRO[twin] = 'ふたごランプは 1 つで光を 2 本、反対向きに出します';
   const colored = ALL_LEVELS.find((l) => /[rb]/.test((l.paint ?? []).join('')))?.id;
@@ -140,11 +138,9 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
             ? ` role="button" tabindex="0" aria-label="${ch === '.' ? '空きマス' : '鏡'}"`
             : ch === '*'
               ? ` role="img" aria-label="${starName(i)}${board.starColor.get(i) === 'p' ? '（赤と青の光が要る）' : ''}"`
-              : ch === 'a' || ch === 'b'
-                ? ` role="img" aria-label="動かない鏡（${ch === 'a' ? '右上がり' : '右下がり'}）"`
-                : ch === '#'
-                  ? ' role="img" aria-label="壁"'
-                  : '';
+              : ch === '#'
+                ? ' role="img" aria-label="壁"'
+                : '';
       cells += `<div class="cell${tappable ? ' tap' : ''}${i === lead ? ' lead' : ''}${hueCls}" data-i="${i}" data-k="${ch}"${label}>${sprite(ch)}${emitters.get(i) ?? ''}</div>`;
     }
   }
@@ -170,6 +166,7 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
           ${cells}
           <svg class="beams" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"></svg>
           <svg class="beams flows" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <svg class="beams top" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"></svg>
           <div class="toast" role="status" aria-live="polite" hidden></div>
         </div>
       </div>
@@ -194,8 +191,10 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
 
   const q = <T extends HTMLElement | SVGElement>(sel: string): T => root.querySelector<T>(sel)!;
   const boardEl = q<HTMLElement>('.board');
-  const beamsEl = q<SVGElement>('.beams:not(.flows)');
+  const beamsEl = q<SVGElement>('.beams:not(.flows):not(.top)');
   const flowsEl = q<SVGElement>('.beams.flows');
+  /** 鏡のマスだけ、光を鏡の絵より手前に描く層（光が鏡の面で跳ね返って見える） */
+  const topEl = q<SVGElement>('.beams.top');
   const toastEl = q<HTMLElement>('.toast');
   const tapsEl = q<HTMLElement>('.taps');
   const litEl = q<HTMLElement>('.lit');
@@ -216,6 +215,13 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     // にじみは盤の座標（1 マス = 1）でぼかす。CSS の blur(px) だとマス数ぶんぼけて消えてしまう
     let svg = `<defs><filter id="beamGlow" filterUnits="userSpaceOnUse" x="-1" y="-1" width="${W + 2}" height="${H + 2}"><feGaussianBlur stdDeviation="0.09"/></filter></defs>`;
     let flows = '';
+    // 鏡のマス（置いた鏡も）。光はこのマスの中だけ鏡の絵の上を通り、曲がる所に光の粒（照り返し）を置く
+    const mirrorCells = new Set<number>(board.mirrors);
+    for (const cell of placed.keys()) mirrorCells.add(cell);
+    let clip = '';
+    for (const cell of mirrorCells) clip += `<rect x="${cell % W}" y="${Math.floor(cell / W)}" width="1" height="1"/>`;
+    let top = `<defs><clipPath id="onMirror">${clip}</clipPath><filter id="topGlow" filterUnits="userSpaceOnUse" x="-1" y="-1" width="${W + 2}" height="${H + 2}"><feGaussianBlur stdDeviation="0.09"/></filter></defs>`;
+    const hitMirrors = new Set<number>();
     t.beams.forEach((bm, k) => {
       const pts = beamPoints(t.segments.filter((s) => s.k === k));
       if (pts.length < 2) {
@@ -235,11 +241,22 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
         + `<polyline class="glow" points="${attr}" filter="url(#beamGlow)"/><polyline class="core" points="${attr}"/></g>`;
       // 流れる光の粒と火花は別の層に置く（動くものと、ぼかした光を同じ絵にしない＝毎フレームのぼかし直しを避ける）
       flows += `<g class="${cls}"><polyline class="flow" points="${attr}"/>${spark}</g>`;
+      // 曲がり角（ランプと終点のあいだの点）はどれも鏡のマスの中心。そこに照り返しを描く
+      let glints = '';
+      for (const [x, y] of pts.slice(1, -1)) {
+        const cell = Math.floor(y) * W + Math.floor(x);
+        if (!mirrorCells.has(cell)) continue;
+        hitMirrors.add(cell);
+        glints += `<g class="glint" transform="translate(${x} ${y})"><circle r="0.2"/><path d="M-0.26 0H0.26M0 -0.26V0.26"/></g>`;
+      }
+      top += `<g class="${cls}"><g clip-path="url(#onMirror)"><polyline class="glow" points="${attr}" filter="url(#topGlow)"/><polyline class="core" points="${attr}"/><polyline class="flow" points="${attr}"/></g>${glints}</g>`;
     });
     // 光の道が変わっていなければ描き直さない（流れる粒が飛ばない）
     if (paths.join('|') !== prevPaths.join('|') || !beamsEl.firstChild) {
       beamsEl.innerHTML = svg;
       flowsEl.innerHTML = flows;
+      topEl.innerHTML = top;
+      cellEls.forEach((el, i) => el.classList.toggle('struck', hitMirrors.has(i)));
     }
     prevPaths = paths;
     // どの光がどのほしをつけたか（ほしの光り方をその光の色にする）
@@ -386,8 +403,6 @@ export function renderGame(root: HTMLElement, levelId: string, deps: Deps): () =
     const k = board.mirrors.indexOf(cell);
     if (k < 0) {
       sfx.nope();
-      const ch = board.rows[Math.floor(cell / W)]![cell % W]!;
-      if (ch === 'a' || ch === 'b') toast('この鏡は動かせません');
       const c = cellEls[cell]!;
       c.classList.remove('nope');
       void c.offsetWidth;

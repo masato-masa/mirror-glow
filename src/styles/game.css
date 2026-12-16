@@ -138,26 +138,6 @@
 .cell.tap:active > .mirror {
   filter: brightness(1.15);
 }
-/* 固定の鏡（タップできない）: くすませて、角に鋲 */
-.mirror.slash,
-.mirror.back {
-  filter: grayscale(0.55) brightness(0.8);
-}
-.mirror.back {
-  transform: scaleX(-1);
-}
-.cell[data-k='a']::after,
-.cell[data-k='b']::after {
-  content: '';
-  position: absolute;
-  right: 8%;
-  bottom: 8%;
-  width: 20%;
-  height: 20%;
-  border-radius: 50%;
-  background: #4a4f86;
-  box-shadow: 0 0 0 2px #cfd2e6;
-}
 
 /* 最初の面だけ、押せる鏡を最初の 1 タップまでゆっくり脈打たせる（説明文なしで「押す」と分かる） */
 .board.first .cell.tap.lead::after {
@@ -391,18 +371,11 @@
     inset 0 1px 0 rgb(255 255 255 / 0.08),
     inset 0 -2px 0 rgb(0 0 0 / 0.3);
 }
-.cell.tap.slash,
-.cell[data-k='a'] {
+.cell.tap.slash {
   background-image: linear-gradient(to bottom right, transparent calc(50% - 1.6px), rgb(143 216 255 / 0.55) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1.6px));
 }
-.cell.tap.back,
-.cell[data-k='b'] {
+.cell.tap.back {
   background-image: linear-gradient(to bottom left, transparent calc(50% - 1.6px), rgb(143 216 255 / 0.55) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1.6px));
-}
-.cell[data-k='a'],
-.cell[data-k='b'] {
-  background-color: var(--night-cell);
-  filter: saturate(0.7);
 }
 @media (hover: hover) {
   .cell.tap:hover {
@@ -570,6 +543,43 @@
   overflow: visible;
   z-index: 1;
 }
+/* 鏡のマスの光だけは鏡の絵より手前（光が鏡の面に当たって跳ね返って見える。game.ts の .beams.top） */
+.beams.top {
+  z-index: 3;
+}
+.beams.top .glow {
+  opacity: 0.45;
+}
+/* 照り返し: 光が鏡に当たって曲がる所に、小さく光る粒と十字のきらめき */
+.glint circle {
+  fill: var(--hue-core);
+  opacity: 0.9;
+  filter: drop-shadow(0 0 0.12px var(--hue)) blur(0.02px);
+}
+.glint path {
+  stroke: #fff;
+  stroke-width: 0.035;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.glint {
+  transform-box: fill-box;
+  animation: glint 1.6s ease-in-out infinite alternate;
+}
+.beam.draw .glint {
+  animation:
+    beamin 0.12s 0.28s both,
+    glint 1.6s 0.4s ease-in-out infinite alternate;
+}
+@keyframes glint {
+  to {
+    opacity: 0.65;
+  }
+}
+/* 光が当たっている鏡は、ガラスが少し明るくなる */
+.cell.struck > .mirror {
+  filter: brightness(1.12) drop-shadow(0 0 5px rgb(255 230 160 / 0.7));
+}
 .beams polyline {
   fill: none;
   stroke-linecap: round;
@@ -725,6 +735,8 @@
   .cell.tinted.half > .gem,
   .emit,
   .beam .spark,
+  .beam .glint,
+  .beam.draw .glint,
   .beams .preview polyline {
     animation: none;
   }
@@ -761,4 +773,18 @@
   background: linear-gradient(180deg, #ffe08a, #f3b94a);
   color: #4a3410;
   box-shadow: 0 8px 24px rgb(255 200 80 / 0.3);
+}
+
+/* 動きの点検（?test）の小さな札。本番の URL では出ない */
+.test-badge {
+  position: fixed;
+  right: 6px;
+  bottom: 6px;
+  z-index: 99;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #fff;
+  background: rgb(0 0 0 / 0.5);
+  pointer-events: none;
 }

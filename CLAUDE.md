@@ -16,7 +16,7 @@
 ## コマンド
 
 - `npm run dev`（5262 番）/ `npm run build` / `npm test` / `npm run deploy`
-- 面を作る: `node --experimental-strip-types scripts/craft.ts <seed> <秒>`（多光は `MULTI=1`）
+- 面を作る: `node --experimental-strip-types scripts/climb.ts <種類> <seed> <秒>` で候補 → `scripts/pick-ramp.ts 候補*.jsonl --write` で 49 面を並べる（README）。動きの点検は `?test`（f 止める・. 1コマ・s ゆっくり）
 
 ---
 

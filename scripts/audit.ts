@@ -5,6 +5,7 @@ import data from '../src/levels.json' with { type: 'json' };
 import { solve } from '../src/solver.ts';
 import place from '../src/place-levels.json' with { type: 'json' };
 import { solvePlace } from './craft-place.ts';
+import { effortOf } from './effort.ts';
 
 const ALL_LEVELS = data.flatMap((w) => w.levels) as { id: string; rows: string[]; par: number; paint?: string[] }[];
 let ng = 0;
@@ -28,6 +29,11 @@ for (const l of ALL_LEVELS) {
   if (trace(b, 0).lit.size > 0) problems.push('最初から星がついている');
   if (/Y/.test(l.rows.join(''))) problems.push('クリスタルが残っている');
   if (b.mirrors.length > 12) problems.push('鏡が多すぎる');
+  // 2026-12-16 持ち主の指示: 動かせない鏡は使わない（全部の鏡をタップで動かせる）
+  if (/[ab]/.test(l.rows.join(''))) problems.push('動かせない鏡がある');
+  // 光の通る鏡の向きの組み合わせで、全部の星がつくのは 1 通りだけ（探索量の数え方の前提）
+  const e = effortOf(b);
+  if (e.solutions !== 1) problems.push(`星が全部つく向きが ${e.solutions} 通り`);
   if (problems.length) {
     ng++;
     console.log(`NG ${l.id}: ${problems.join(' / ')}`);
